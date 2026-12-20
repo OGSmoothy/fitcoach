@@ -1,5 +1,5 @@
 // Cache de l'application : elle s'ouvre hors ligne, et se met à jour en arrière-plan.
-const CACHE = 'mpc-v8';
+const CACHE = 'mpc-v9';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/main.js', 'js/app.js', 'js/data.js', 'js/store.js', 'js/ui.js', 'js/profil.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'img/topo.svg', 'icons/logo.svg', 'fonts/unbounded-latin-500-normal.woff2', 'fonts/unbounded-latin-600-normal.woff2', 'fonts/unbounded-latin-700-normal.woff2',

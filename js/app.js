@@ -326,7 +326,7 @@ function more() {
     <label class="field"><span>Début du cycle</span><input type="date" name="start" value="${s.settings.start}"></label>
     ${f('steps', s.settings.steps, 'Pas par jour')}${f('wt', s.settings.water.train, 'Eau jour d\'entraînement (L)')}${f('wr', s.settings.water.rest, 'Eau jour de repos (L)')}
     ${f('wl', nf(s.settings.weeklyLoss || 0.8), 'Perte visée par semaine (kg)')}
-    <label class="field"><span>Pseudo du profil</span><input type="text" name="name" maxlength="16" value="${esc(s.settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label>
+    <label class="field"><span>Pseudo du profil</span><input type="text" name="name" data-live="name" maxlength="16" value="${esc(s.settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label>
     <label class="field"><span>Heure d'entraînement</span><input type="time" name="trainTime" value="${s.settings.trainTime || '18:00'}"></label>
     <label class="field"><span>Jour du cardio</span><select name="cardioDay">${[2, 5, 6].map((i) => `<option value="${i}" ${s.settings.cardioDay === i ? 'selected' : ''}>${JOURS[i]}</option>`).join('')}</select></label></div>
     <button class="btn primary block" style="margin-top:16px">Enregistrer les réglages</button></form>
@@ -388,7 +388,7 @@ const mast = ({ kicker, title, sub = '', right = '', left = '', num = '' }) => `
 function profil() {
   const L = Pf.level();
   Pf.markSeen();
-  return `${mast({ kicker: `Niveau ${L.n}`, title: 'Profil', sub: `${L.title}, ${n0(L.xp)} XP` })}${Pf.body()}`;
+  return `${mast({ kicker: `Niveau ${L.n}`, title: 'Profil', sub: `${esc(st().settings.name || 'Joueur 1')}, ${L.title.toLowerCase()}` })}${Pf.body()}`;
 }
 const VIEWS = { today: home, train: training, progress, more, profil };
 export function render() {
@@ -430,15 +430,40 @@ function cardTilt(e) {
   c.style.setProperty('--mx', `${px * 100}%`); c.style.setProperty('--my', `${py * 100}%`);
   w.classList.add('live');
 }
+// Gyroscope : la carte s'incline avec le téléphone et le reflet suit l'inclinaison.
+let gyro = { on: false, rx: 0, ry: 0, base: null };
+function onGyro(e) {
+  if (e.gamma == null || e.beta == null || ui.tab !== 'profil') return;
+  const c = $('.pcard'), w = $('.pcard-wrap'); if (!c || (w && w.classList.contains('live'))) return;
+  if (!gyro.on) { gyro.on = true; document.body.classList.add('gyro'); }
+  if (gyro.base === null) gyro.base = Math.max(20, Math.min(70, e.beta));
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  const ty = clamp(e.gamma, 35) / 35, tx = clamp(e.beta - gyro.base, 35) / 35;
+  gyro.ry += (ty * 24 - gyro.ry) * .25; gyro.rx += (-tx * 20 - gyro.rx) * .25;
+  const px = .5 + gyro.ry / 60, py = .5 - gyro.rx / 50, shine = Math.min(1, Math.hypot(gyro.rx / 20, gyro.ry / 24));
+  c.style.setProperty('--ry', `${gyro.ry.toFixed(1)}deg`); c.style.setProperty('--rx', `${gyro.rx.toFixed(1)}deg`);
+  c.style.setProperty('--mx', `${(px * 100).toFixed(0)}%`); c.style.setProperty('--my', `${(py * 100).toFixed(0)}%`); c.style.setProperty('--shine', shine.toFixed(2));
+}
+async function enableGyro() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { toast('Accès au gyroscope refusé. Autorise-le dans les réglages de Safari pour ce site.'); return; }
+    }
+    window.removeEventListener('deviceorientation', onGyro); window.addEventListener('deviceorientation', onGyro);
+    localStorage.setItem('mpc.gyro', '1');
+  } catch { toast('Le gyroscope n\'est pas disponible sur cet appareil.'); }
+}
 function cardRest(e) { const w = e.target.closest && e.target.closest('.pcard-wrap'); if (!w) return; const c = w.firstElementChild; ['--rx', '--ry', '--mx', '--my'].forEach((k) => c.style.removeProperty(k)); w.classList.remove('live'); }
 
 const A = {
   tab: (el) => { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
   seg: (el) => { ui.seg = el.dataset.v; render(); },
   closeSheet: () => closeSheet(),
+  gyro: () => enableGyro(),
   badge: (el) => sheet(Pf.badgeSheetHtml(el.dataset.id), (r) => tilt($('.coin3', r), 14)),
   pfilter: (el) => { Pf.ui.filter = el.dataset.v; render(); },
-  profileEdit: () => sheet(`<h3 style="font-size:20px;margin-bottom:10px">Ton pseudo</h3><form data-form="name"><label class="field"><span>Pseudo affiché sur ta carte</span><input type="text" name="name" maxlength="16" value="${esc(st().settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label><button class="btn primary block" style="margin-top:14px">Enregistrer</button></form>`),
+  profileEdit: () => sheet(`<h3 style="font-size:20px;margin-bottom:10px">Ton pseudo</h3><form data-form="name"><label class="field"><span>Pseudo affiché sur ta carte</span><input type="text" name="name" data-live="name" maxlength="16" value="${esc(st().settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label><button class="btn primary block" style="margin-top:14px">Enregistrer</button></form>`),
   water: (el) => { const d = today(); setDay(d, { water: Math.max(0, Math.round(((day(d).water || 0) + +el.dataset.d) * 100) / 100) }); buzz(10); render(); },
   steps: (el) => { const d = today(); setDay(d, { steps: Math.max(0, (day(d).steps || 0) + +el.dataset.d) }); buzz(10); render(); },
   focusSteps: () => { const i = $('#stepsin'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } },
@@ -493,11 +518,13 @@ const CHANGE = {
 };
 
 export function init() {
+  if (typeof DeviceOrientationEvent !== 'undefined' && (typeof DeviceOrientationEvent.requestPermission !== 'function' || localStorage.getItem('mpc.gyro'))) window.addEventListener('deviceorientation', onGyro);
   document.addEventListener('pointermove', cardTilt); document.addEventListener('pointerdown', cardTilt);
   document.addEventListener('pointerup', cardRest); document.addEventListener('pointerout', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pcard-wrap')) cardRest(e); });
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && A[el.dataset.act]) { e.preventDefault(); A[el.dataset.act](el); } });
   document.addEventListener('change', (e) => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
   document.addEventListener('input', (e) => {
+    if (e.target.dataset.live === 'name') { st().settings.name = e.target.value.trim().slice(0, 16); save(); const n = $('.pc-name'); if (n) n.textContent = st().settings.name || 'Joueur 1'; return; }
     const m = /^(\d+)\.(\d+)\.(kg|reps)$/.exec(e.target.dataset.set || ''); if (!m || !st().live) return;
     st().live.ex[+m[1]].sets[+m[2]][m[3]] = e.target.value; save();
   });

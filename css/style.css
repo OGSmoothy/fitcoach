@@ -431,7 +431,7 @@ input[type=time] { width: 100%; min-height: 48px; padding: 10px 14px; border-rad
 
 /* chiffres fous */
 .fun { margin-bottom: 10px; }
-.fun.hero { background: linear-gradient(150deg, rgba(255, 107, 44, .22), rgba(255, 107, 44, 0) 60%), var(--glass) !important; }
+.fun.fhero { background: linear-gradient(150deg, rgba(255, 107, 44, .22), rgba(255, 107, 44, 0) 60%), var(--glass) !important; }
 .fun .fv { font-size: 30px; margin-bottom: 4px; } .fun .fu { margin-bottom: 8px; } .fun p.tiny { line-height: 1.4; }
 .fungrid { gap: 10px; } .fungrid .fun { margin: 0; }
 .ladder { list-style: none; margin: 14px 0 0; padding: 0; position: relative; }
@@ -442,3 +442,12 @@ input[type=time] { width: 100%; min-height: 48px; padding: 10px 14px; border-rad
 .ladder li.nx { color: var(--text); } .ladder li.nx i { border-color: var(--signal); box-shadow: 0 0 8px var(--signal); }
 
 @media (prefers-reduced-motion: reduce) { .pcard-wrap, .coin3, .pcol { animation: none !important; } .coin3 { transform: rotateY(-18deg); } }
+
+.gyrobtn { display: flex; margin: -2px auto 14px; background: rgba(255, 255, 255, .08); border: 1px solid var(--glass-line); }
+.gyrobtn svg { width: 16px; height: 16px; stroke: var(--signal); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gyro .gyrobtn { display: none; }
+.gyro .pcard-wrap { animation: none; }
+.gyro .pcard { transition: transform .12s linear; }
+.gyro .pc-foil { opacity: calc(.16 + var(--shine, 0) * .26); }
+.gyro .pc-glare { opacity: calc(.45 + var(--shine, 0) * .55); }
+.pc-name { cursor: pointer; }

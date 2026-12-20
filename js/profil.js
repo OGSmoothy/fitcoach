@@ -330,12 +330,13 @@ export function body() {
       <div class="pc-bg"></div><div class="pc-foil"></div>
       <div class="pc-top"><img src="icons/logo.svg" alt="MPC" width="34" height="34"><span class="pc-tag">Saison 1</span><button class="pc-edit" data-act="profileEdit" aria-label="Modifier mon pseudo">${svg('star')}Pseudo</button></div>
       <div class="pc-coin">${coin(lvBadge, { got: Math.min(5, Math.floor(L.n / 7)) }, 118, true).replace('<svg viewBox="0 0 24 24" aria-hidden="true">' + IC.crown + '</svg>', `<b class="cn">${L.n}</b>`).replace('<svg viewBox="0 0 24 24" aria-hidden="true">' + IC.star + '</svg>', `<svg viewBox="0 0 24 24" aria-hidden="true">${IC.star}</svg>`)}</div>
-      <div class="pc-id"><div class="pc-name">${esc(name)}</div><div class="pc-title">${L.title}, niveau ${L.n}</div></div>
+      <div class="pc-id"><div class="pc-name" data-act="profileEdit">${esc(name)}</div><div class="pc-title">${L.title}, niveau ${L.n}</div></div>
       <div class="pc-xp"><div class="track"><i style="--c:var(--signal);width:${Math.round(L.pct * 100)}%"></i></div><div class="row between tiny"><span>${n0(L.xp)} XP</span><span class="muted">encore ${n0(L.left)} XP pour le niveau ${L.n + 1}</span></div></div>
       <div class="pc-stats">${mini(n0(c.nSess), plural(c.nSess, 'séance', 'séances'))}${mini(nf(fs.km, fs.km < 100 ? 1 : 0), 'km à pied')}${mini(nf(c.lost, 1), 'kg perdus')}</div>
       <div class="pc-glare"></div>
     </div></div></section>`;
 
+  const gyroBtn = `<button class="btn small gyrobtn" data-act="gyro">${svg('bolt')}Activer l'effet gyroscope</button>`;
   // séries
   const streak = `<div class="pstreaks">
     <div class="card pst fire"><span class="pst-ic">${svg('flame')}</span><b class="num">${c.cur}</b><span class="muted tiny">${plural(c.cur, 'jour', 'jours')} d'affilée</span></div>
@@ -362,14 +363,14 @@ export function body() {
   // chiffres fous
   const hero = fs.list[0];
   const ladder = ROUTES.map(([d, l]) => `<li class="${fs.km >= d ? 'ok' : fs.next && fs.next[0] === d ? 'nx' : ''}"><i></i><span>${l}</span><b>${n0(d)} km</b></li>`).join('');
-  const funHero = `<div class="card fun hero"><div class="tiny muted">Distance parcourue à pied</div><div class="num" style="font-size:52px">${hero.big}<small>${hero.unit.replace('à pied', '')}</small></div>
+  const funHero = `<div class="card fun fhero"><div class="tiny muted">Distance parcourue à pied</div><div class="num" style="font-size:52px">${hero.big}<small>${hero.unit.replace('à pied', '')}</small></div>
     <div class="track" style="margin:12px 0 6px"><i style="--c:var(--signal);width:${Math.round(Math.min(1, hero.pct) * 100)}%"></i></div><p class="small muted">${hero.txt} <span class="tiny">(1 pas ≈ 75 cm)</span></p><ul class="ladder">${ladder}</ul></div>`;
   const funGrid = fs.list.slice(1).map((f) => `<div class="card fun"><div class="num fv">${f.big}</div><div class="tiny muted fu">${f.unit}</div><p class="tiny">${f.txt}</p></div>`).join('');
 
   // XP
   const xp = xpParts(c).map(([l, v]) => `<div class="ing"><span>${l}</span><span class="q"><b style="color:var(--text)">+${n0(v)}</b> XP</span></div>`).join('');
 
-  return `${card}${streak}
+  return `${card}${gyroBtn}${streak}
   <h2>Succès</h2>${succes}
   <h2>Records</h2>${podium()}<div class="recgrid">${recs || '<div class="card empty" style="grid-column:1/-1">Tes records apparaîtront dès les premières séances.</div>'}</div>
   <h2>Chiffres fous</h2>${funHero}<div class="grid2 fungrid">${funGrid}</div>
