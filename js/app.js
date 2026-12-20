@@ -61,7 +61,7 @@ function home() {
 
   return `
   ${mast({ kicker: salut(), left: cdChip(), title: cap(fdate(d, { weekday: 'long' })), sub: `${fdate(d, { month: 'long', year: 'numeric' })} · ${pre ? `J-${-diff}` : `Jour ${diff + 1}`}`, num: fdate(d, { day: 'numeric' }) })}
-  ${ticker(d)}
+  ${ticker()}
   ${action}
   <h2>Poids</h2>
   <section class="hero card" aria-label="Poids"><div class="row between"><div class="num big">${nf(cw)}<small>kg</small></div>${dd.w ? '<button class="btn small" data-act="weighSheet">Modifier</button>' : ''}</div>
@@ -344,9 +344,8 @@ function countdown() {
 }
 const cdChip = () => { const c = countdown(); return c ? `<div class="cd${c.go ? ' go' : ''}" id="cd" aria-live="off"><span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b></div>` : ''; };
 const tickCd = () => { const e = $('#cd'); if (!e) return; const c = countdown(); if (!c) return; e.className = `cd${c.go ? ' go' : ''}`; e.innerHTML = `<span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b>`; };
-const ticker = (d) => {
-  const t = `${fdate(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`.toUpperCase();
-  const item = `<span class="tk">${t}</span><i class="tk-sep"></i>`;
+const ticker = () => {
+  const item = '<span class="tk">MY PERSONAL COACH</span><i class="tk-sep"></i>';
   const half = item.repeat(3);
   return `<div class="ticker" aria-hidden="true"><div class="ticker-track" style="animation-delay:-${((Date.now() / 1000) % 60).toFixed(2)}s"><div>${half}</div><div>${half}</div></div></div>`;
 };
