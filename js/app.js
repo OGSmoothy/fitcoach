@@ -451,15 +451,15 @@ function onGyro(e) {
   c.style.setProperty('--ry', `${gyro.ry.toFixed(1)}deg`); c.style.setProperty('--rx', `${gyro.rx.toFixed(1)}deg`);
   c.style.setProperty('--mx', `${(px * 100).toFixed(0)}%`); c.style.setProperty('--my', `${(py * 100).toFixed(0)}%`); c.style.setProperty('--shine', shine.toFixed(2));
 }
-async function enableGyro() {
+async function enableGyro(quiet) {
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       const r = await DeviceOrientationEvent.requestPermission();
-      if (r !== 'granted') { toast('Accès au gyroscope refusé. Autorise-le dans les réglages de Safari pour ce site.'); return; }
+      if (r !== 'granted') { if (!quiet) toast('Accès au gyroscope refusé. Autorise-le dans les réglages de Safari pour ce site.'); return; }
     }
     window.removeEventListener('deviceorientation', onGyro); window.addEventListener('deviceorientation', onGyro);
     localStorage.setItem('mpc.gyro', '1');
-  } catch { toast('Le gyroscope n\'est pas disponible sur cet appareil.'); }
+  } catch { if (!quiet) toast('Le gyroscope n\'est pas disponible sur cet appareil.'); }
 }
 function cardRest(e) { const w = e.target.closest && e.target.closest('.pcard-wrap'); if (!w) return; const c = w.firstElementChild; ['--rx', '--ry', '--mx', '--my'].forEach((k) => c.style.removeProperty(k)); w.classList.remove('live'); }
 
@@ -525,13 +525,18 @@ const CHANGE = {
 };
 
 export function init() {
+  // iPhone : l'autorisation du capteur doit venir d'un geste, on la demande au premier toucher.
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    const ask = () => { document.removeEventListener('pointerup', ask); if (!gyro.on) enableGyro(true); };
+    document.addEventListener('pointerup', ask);
+  }
   if (typeof DeviceOrientationEvent !== 'undefined' && (typeof DeviceOrientationEvent.requestPermission !== 'function' || localStorage.getItem('mpc.gyro'))) window.addEventListener('deviceorientation', onGyro);
   document.addEventListener('pointermove', cardTilt); document.addEventListener('pointerdown', cardTilt);
   document.addEventListener('pointerup', cardRest); document.addEventListener('pointerout', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pcard-wrap')) cardRest(e); });
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && A[el.dataset.act]) { e.preventDefault(); A[el.dataset.act](el); } });
   document.addEventListener('change', (e) => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
   document.addEventListener('input', (e) => {
-    if (e.target.dataset.live === 'name') { st().settings.name = e.target.value.trim().slice(0, 16); save(); const n = $('.pc-name'); if (n) n.textContent = st().settings.name || 'Joueur 1'; return; }
+    if (e.target.dataset.live === 'name') { st().settings.name = e.target.value.trim().slice(0, 16); save(); const n = $('.pc-name'); if (n) n.textContent = st().settings.name || 'Joueur 1'; const pn = $('.pc-edit .pn'); if (pn) pn.textContent = st().settings.name || 'Joueur 1'; return; }
     const m = /^(\d+)\.(\d+)\.(kg|reps)$/.exec(e.target.dataset.set || ''); if (!m || !st().live) return;
     st().live.ex[+m[1]].sets[+m[2]][m[3]] = e.target.value; save();
   });

@@ -328,7 +328,7 @@ export function body() {
   const card = `<section class="pscene" aria-label="Carte joueur">
     <div class="pcard-wrap"><div class="pcard" style="${mat(cardMat.c)}">
       <div class="pc-bg"></div><div class="pc-foil"></div>
-      <div class="pc-top"><img src="icons/logo.svg" alt="MPC" width="34" height="34"><span class="pc-tag">Saison 1</span><button class="pc-edit" data-act="profileEdit" aria-label="Modifier mon pseudo">${svg('star')}Pseudo</button></div>
+      <div class="pc-top"><img src="icons/logo.svg" alt="MPC" width="34" height="34"><span class="pc-tag">Saison 1</span><button class="pc-edit" data-act="profileEdit" aria-label="Modifier mon pseudo">${svg('star')}<span class="pn">${esc(name)}</span></button></div>
       <div class="pc-coin">${coin(lvBadge, { got: Math.min(5, Math.floor(L.n / 7)) }, 118, true).replace('<svg viewBox="0 0 24 24" aria-hidden="true">' + IC.crown + '</svg>', `<b class="cn">${L.n}</b>`).replace('<svg viewBox="0 0 24 24" aria-hidden="true">' + IC.star + '</svg>', `<svg viewBox="0 0 24 24" aria-hidden="true">${IC.star}</svg>`)}</div>
       <div class="pc-id"><div class="pc-name" data-act="profileEdit">${esc(name)}</div><div class="pc-title">${L.title}, niveau ${L.n}</div></div>
       <div class="pc-xp"><div class="track"><i style="--c:var(--signal);width:${Math.round(L.pct * 100)}%"></i></div><div class="row between tiny"><span>${n0(L.xp)} XP</span><span class="muted">encore ${n0(L.left)} XP pour le niveau ${L.n + 1}</span></div></div>
@@ -336,7 +336,6 @@ export function body() {
       <div class="pc-glare"></div>
     </div></div></section>`;
 
-  const gyroBtn = `<button class="btn small gyrobtn" data-act="gyro">${svg('bolt')}Activer l'effet gyroscope</button>`;
   // séries
   const streak = `<div class="pstreaks">
     <div class="card pst fire"><span class="pst-ic">${svg('flame')}</span><b class="num">${c.cur}</b><span class="muted tiny">${plural(c.cur, 'jour', 'jours')} d'affilée</span></div>
@@ -370,7 +369,7 @@ export function body() {
   // XP
   const xp = xpParts(c).map(([l, v]) => `<div class="ing"><span>${l}</span><span class="q"><b style="color:var(--text)">+${n0(v)}</b> XP</span></div>`).join('');
 
-  return `${card}${gyroBtn}${streak}
+  return `${card}${streak}
   <h2>Succès</h2>${succes}
   <h2>Records</h2>${podium()}<div class="recgrid">${recs || '<div class="card empty" style="grid-column:1/-1">Tes records apparaîtront dès les premières séances.</div>'}</div>
   <h2>Chiffres fous</h2>${funHero}<div class="grid2 fungrid">${funGrid}</div>
