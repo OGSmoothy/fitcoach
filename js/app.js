@@ -1,11 +1,12 @@
 import { SESSIONS, JOURS, CARDIO_TYPES, SUPPS } from './data.js';
 import * as St from './store.js';
 import * as Pf from './profil.js';
+import * as Gd from './guide.js';
 import { $, $$, esc, n0, nf, num, fdate, cap, mmss, SESS_COL, barbell, weightChart, weekBars, barChart, lineChart, spark, marks, sheet, closeSheet, toast, patch } from './ui.js';
 
 const { today, addDays, wd, kind, day, setDay, save } = St;
 const st = () => St.S; // l'état peut être remplacé après une restauration
-const ui = { tab: 'today', range: 30, seg: 'poids' };
+const ui = { tab: 'today', range: 30, seg: 'poids', exi: 0 };
 const SESS_SHORT = { push: 'Push', pull: 'Pull', legs: 'Legs', half: 'Half', cardio: 'Cardio' };
 const KEYS = ['push', 'pull', 'legs', 'half'];
 const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>';
@@ -111,14 +112,34 @@ function training() {
   const s = st();
   if (s.live) return liveView();
   const d = today(), k = kind(d);
+  const lastOf = (key) => s.sessions.filter((x) => x.key === key).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+  const dur = (S0) => Math.round(S0.ex.length * 8 + 5);
+  const zl = (key) => { const z = Gd.SESSION_ZONES[key].main; return z.slice(0, 4).map(Gd.zoneName).join(', '); };
+  let hero;
+  if (k.type === 'lift') {
+    const S0 = SESSIONS[k.key], last = lastOf(k.key), done = s.sessions.some((x) => x.date === d && x.key === k.key);
+    hero = `<section class="shero" style="--c:${SESS_COL[k.key]}"><div class="shero-in"><div class="shero-t"><span class="tag now">${done ? 'Terminée aujourd\'hui' : 'Séance du jour'}</span><h2>${S0.nom}</h2><p class="muted small">${S0.cible}</p>
+      <div class="shero-m"><span><b>${S0.ex.length}</b> exercices</span><span><b>${dur(S0)}</b> min</span>${last ? `<span>dernière fois ${sdate(last.date)}</span>` : ''}</div></div>
+      <div class="shero-map">${Gd.bodyMap(Gd.SESSION_ZONES[k.key].main, [])}</div></div>
+      <div class="shero-b"><button class="btn primary big" data-act="startSession" data-key="${k.key}">${done ? 'Refaire la séance' : 'Lancer la séance'}</button><button class="btn ghost" data-act="sessPreview" data-key="${k.key}">Exercices</button></div></section>`;
+  } else if (k.type === 'cardio') {
+    hero = `<section class="shero" style="--c:${SESS_COL.cardio}"><div class="shero-in"><div class="shero-t"><span class="tag now">Séance du jour</span><h2>Cardio fondamental</h2><p class="muted small">Zone 2 : ${zone2()}</p><div class="shero-m"><span>30 à 60 <b>min</b></span><span>allure facile</span></div></div></div><div class="shero-b"><button class="btn primary big" data-act="cardioSheet">Enregistrer mon cardio</button></div></section>`;
+  } else {
+    const nx = nextLift(d);
+    hero = `<section class="shero rest"><div class="shero-in"><div class="shero-t"><span class="tag">Repos</span><h2>Jour de récupération</h2><p class="muted small">${nx ? `Prochaine séance : ${SESSIONS[nx.key].nom}, ${JOURS[SESSIONS[nx.key].jourIdx].toLowerCase()}.` : 'Profite pour te reposer.'} Tu peux quand même lancer une séance ci-dessous.</p></div></div></section>`;
+  }
   const card = (key) => {
-    const S0 = SESSIONS[key], last = s.sessions.filter((x) => x.key === key).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
-    return `<button class="card sesscard" data-act="startSession" data-key="${key}" style="display:flex"><div class="plateicon" style="--c:${SESS_COL[key]}">${S0.nom[0]}</div><div class="grow"><h3>${S0.nom}${k.key === key ? ' <span class="tag now">aujourd\'hui</span>' : ''}</h3><p class="muted small">${JOURS[S0.jourIdx]} · ${S0.ex.length} exercices${last ? ` · dernière fois ${sdate(last.date)}` : ''}</p></div></button>`;
+    const S0 = SESSIONS[key], last = lastOf(key);
+    return `<button class="scard" data-act="sessPreview" data-key="${key}" style="--c:${SESS_COL[key]}"><div class="scard-map">${Gd.bodyMap(Gd.SESSION_ZONES[key].main, [], { small: true })}</div><div class="scard-b"><b>${S0.nom}</b><span class="tiny muted">${JOURS[S0.jourIdx]}, ${S0.ex.length} exos, ${dur(S0)} min</span><span class="tiny muted">${zl(key)}</span>${last ? `<span class="tiny" style="color:var(--signal)">dernière fois ${sdate(last.date)}</span>` : ''}</div></button>`;
   };
   const hist = s.sessions.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
+  const guide = KEYS.map((key) => `<div class="glist"><div class="glist-h" style="--c:${SESS_COL[key]}"><i></i>${SESSIONS[key].nom}</div>${SESSIONS[key].ex.map((e) => `<button class="grow" data-act="guide" data-n="${esc(e.n)}"><span>${esc(e.n)}</span><span class="tiny muted">${esc((Gd.EX[e.n] || {}).tags || '')}</span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')}</div>`).join('');
   return `${mast({ kicker: '4 séances de force, 1 cardio', title: 'Séance' })}
-    ${KEYS.map(card).join('')}
+    ${hero}
+    <h2>Toutes les séances</h2>
+    <div class="sgrid">${KEYS.map(card).join('')}</div>
     <button class="card sesscard" data-act="cardioSheet" style="display:flex"><div class="plateicon" style="--c:${SESS_COL.cardio}">C</div><div class="grow"><h3>Cardio fondamental${k.type === 'cardio' ? ' <span class="tag now">aujourd\'hui</span>' : ''}</h3><p class="muted small">${JOURS[s.settings.cardioDay]} · zone 2, ${zone2()}</p></div></button>
+    <h2>Guide des exercices</h2><div class="card gcard">${guide}</div>
     <h2>Dernières séances</h2><div class="card">${hist.length ? hist.map(histRow).join('') : '<p class="empty small">Tes séances terminées apparaîtront ici.</p>'}</div>
     <div class="card flat small muted"><b style="color:var(--text)">Repos entre les séries :</b> entre 1 min 30 et 3 min selon l'exercice. <b style="color:var(--text)">RIR :</b> nombre de répétitions que tu gardes en réserve à la fin de la série. Filme ta 2ᵉ série de chaque exercice.</div>`;
 }
@@ -138,24 +159,54 @@ function startSession(key) {
       return { n: e.n, epaule: !!e.epaule, note: e.note || '', reps: e.reps, rir: e.rir, prev, sug, sets };
     }),
   };
-  save(); wake(true); ui.tab = 'train'; render(); window.scrollTo(0, 0);
+  ui.exi = 0; save(); wake(true); ui.tab = 'train'; render(); window.scrollTo(0, 0);
 }
 function liveView() {
   const L = st().live, S0 = SESSIONS[L.key], rest = st().settings.rest;
-  const hasShoulder = L.ex.some((e) => e.epaule);
   const total = L.ex.reduce((n, e) => n + e.sets.length, 0), done = L.ex.reduce((n, e) => n + e.sets.filter((t) => t.done).length, 0);
+  if (ui.exi >= L.ex.length || ui.exi < 0) ui.exi = 0;
+  const i = ui.exi, e = L.ex[i], exDone = (x) => x.sets.every((t) => t.done), allDone = exDone(e), last = i === L.ex.length - 1;
+  const nav = `<div class="exnav" role="tablist" aria-label="Exercices">${L.ex.map((x, j) => `<button role="tab" aria-selected="${j === i}" class="${exDone(x) ? 'ok' : ''}" data-act="exgo" data-i="${j}" aria-label="${esc(x.n)}">${exDone(x) ? '<svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>' : j + 1}</button>`).join('')}</div>`;
+  const G = Gd.EX[e.n];
+  const setRow = (t, j) => `<div class="set big ${t.done ? 'done' : ''}"><span class="n">${j + 1}</span>
+    <div class="stp"><button data-act="sstep" data-i="${i}" data-j="${j}" data-k="kg" data-d="-2.5" aria-label="Moins 2,5 kilos">−</button><label><input type="text" inputmode="decimal" autocomplete="off" data-set="${i}.${j}.kg" value="${esc(t.kg)}" placeholder="kg" aria-label="Charge série ${j + 1}, en kilos"><small>kg</small></label><button data-act="sstep" data-i="${i}" data-j="${j}" data-k="kg" data-d="2.5" aria-label="Plus 2,5 kilos">+</button></div>
+    <div class="stp"><button data-act="sstep" data-i="${i}" data-j="${j}" data-k="reps" data-d="-1" aria-label="Moins une répétition">−</button><label><input type="text" inputmode="numeric" autocomplete="off" data-set="${i}.${j}.reps" value="${esc(t.reps)}" placeholder="${e.reps[j]}" aria-label="Répétitions série ${j + 1}"><small>reps</small></label><button data-act="sstep" data-i="${i}" data-j="${j}" data-k="reps" data-d="1" aria-label="Plus une répétition">+</button></div>
+    <button class="ok" data-act="setDone" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Valider la série ${j + 1}"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg></button></div>`;
   return `${mast({ kicker: `<span id="elapsed">${mmss(Math.floor((Date.now() - L.start) / 1000))}</span> · ${done} / ${total} séries`, title: S0.nom, right: '<button class="btn small ghost danger" data-act="cancelSession">Abandonner</button>' })}
-  <div class="track" style="margin:-6px 0 14px"><i style="--c:var(--signal);width:${total ? (done / total) * 100 : 0}%"></i></div>
-  <div class="card flat small"><b>Échauffement :</b> monte à 25 %, puis 50 %, puis 75 % de ta charge avant les séries de travail.${hasShoulder ? '<br><b>Épaule droite :</b> charges progressives, arrête dès que tu sens de l\'instabilité.' : ''}</div>
-  <div class="range" role="group" aria-label="Temps de repos">${[90, 120, 180].map((v) => `<button data-act="restSet" data-v="${v}" aria-pressed="${rest === v}">Repos ${mmss(v)}</button>`).join('')}</div>
-  <div class="card">${L.ex.map((e, i) => `<section class="ex"><h4>${esc(e.n)}${e.epaule ? '<span class="tag epaule">épaule</span>' : ''}</h4>${e.note ? `<div class="tiny muted">${esc(e.note)}</div>` : ''}
+  <div class="track" style="margin:-6px 0 12px"><i style="--c:var(--signal);width:${total ? (done / total) * 100 : 0}%"></i></div>
+  ${nav}
+  <section class="focus${allDone ? ' alldone' : ''}">
+    <div class="focus-fig">${G ? Gd.figure(e.n) : ''}<button class="focus-guide" data-act="guide" data-n="${esc(e.n)}">Comment faire ?</button></div>
+    <div class="focus-h"><span class="tiny muted">Exercice ${i + 1} sur ${L.ex.length}</span><h3>${esc(e.n)}${e.epaule ? '<span class="tag epaule">épaule</span>' : ''}</h3>${G ? `<div class="chips">${G.main.map((z) => `<span class="chip on">${Gd.zoneName(z)}</span>`).join('')}${G.sec.map((z) => `<span class="chip">${Gd.zoneName(z)}</span>`).join('')}</div>` : ''}${e.note ? `<div class="tiny muted" style="margin-top:6px">${esc(e.note)}</div>` : ''}</div>
+    ${i === 0 && !L.ex.some((x) => x.sets.some((t) => t.done)) ? `<div class="warm"><b>Échauffement :</b> monte à 25 %, 50 % puis 75 % de ta charge avant les séries de travail.</div>` : ''}
+    ${e.epaule ? '<div class="warm sh"><b>Épaule droite :</b> charges progressives, arrête dès que tu sens de l\'instabilité.</div>' : ''}
     ${e.sug ? `<div class="sug ${e.sug.kind}">${e.sug.kind === 'up' ? '↑' : e.sug.kind === 'down' ? '↓' : '='} ${esc(e.sug.text)}</div>` : ''}
-    <div class="sets">${e.sets.map((t, j) => `<div class="set ${t.done ? 'done' : ''}"><span class="n">${j + 1}</span>
-      <input type="text" inputmode="decimal" autocomplete="off" data-set="${i}.${j}.kg" value="${esc(t.kg)}" placeholder="kg" aria-label="Charge série ${j + 1}, en kilos">
-      <input type="text" inputmode="numeric" autocomplete="off" data-set="${i}.${j}.reps" value="${esc(t.reps)}" placeholder="${e.reps[j]}" aria-label="Répétitions série ${j + 1}">
-      <button class="ok" data-act="setDone" data-i="${i}" data-j="${j}" aria-pressed="${t.done}" aria-label="Valider la série ${j + 1}"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg></button></div>`).join('')}</div>
-    <div class="setinfo">RIR visé : ${e.rir.slice(0, e.sets.length).join(' / ')}${e.prev ? ` · dernière fois : ${e.prev.filter((t) => t.done).map((t) => `${nf(+t.kg)}×${t.reps}`).join(', ')}` : ''}</div></section>`).join('')}</div>
-  <button class="btn primary block" data-act="finishSession">Terminer la séance</button>`;
+    <div class="sets">${e.sets.map(setRow).join('')}</div>
+    <div class="setinfo">RIR visé : ${e.rir.slice(0, e.sets.length).join(' / ')}${e.prev ? ` · dernière fois : ${e.prev.filter((t) => t.done).map((t) => `${nf(+t.kg)}×${t.reps}`).join(', ')}` : ''}</div>
+    ${allDone ? '<div class="exok"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>Exercice terminé</div>' : ''}
+  </section>
+  <div class="range" role="group" aria-label="Temps de repos">${[90, 120, 180].map((v) => `<button data-act="restSet" data-v="${v}" aria-pressed="${rest === v}">Repos ${mmss(v)}</button>`).join('')}</div>
+  <div class="fnav">${i > 0 ? `<button class="btn ghost" data-act="exgo" data-i="${i - 1}">Précédent</button>` : '<span></span>'}${last ? `<button class="btn primary${done === total ? ' pulse' : ''}" data-act="finishSession">Terminer la séance</button>` : `<button class="btn primary${allDone ? ' pulse' : ''}" data-act="exgo" data-i="${i + 1}">Exercice suivant</button>`}</div>`;
+}
+function sessPreview(key) {
+  const S0 = SESSIONS[key];
+  sheet(`<h3 style="font-size:22px">${S0.nom}</h3><p class="muted small" style="margin:4px 0 10px">${S0.cible}</p><div class="gd-map">${Gd.bodyMap(Gd.SESSION_ZONES[key].main, [])}</div>
+    <div class="plist">${S0.ex.map((e, i) => `<button class="grow" data-act="guide" data-n="${esc(e.n)}"><b class="pn">${i + 1}</b><span>${esc(e.n)}<span class="tiny muted" style="display:block">${e.reps.length} séries · ${esc(e.reps[0])} reps</span></span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')}</div>
+    <button class="btn primary block" style="margin-top:14px" data-act="startSession" data-key="${key}">Lancer la séance</button>`);
+}
+// petites étincelles autour d'un élément, au moment d'une victoire
+function burst(el, n = 12) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect(), box = document.createElement('div'); box.className = 'burst';
+  box.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+  for (let i = 0; i < n; i++) { const p = document.createElement('i'), a = (i / n) * 6.283 + Math.random() * .4, d = 34 + Math.random() * 44; p.style.cssText = `--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--h:${Math.round(Math.random() * 60 + 10)}`; box.appendChild(p); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 900);
+}
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti';
+  for (let i = 0; i < 46; i++) { const p = document.createElement('i'); p.style.cssText = `left:${Math.random() * 100}%;--h:${Math.round(Math.random() * 360)};--dl:${(Math.random() * .5).toFixed(2)}s;--dr:${(1.6 + Math.random() * 1.2).toFixed(2)}s;--rx:${Math.round(Math.random() * 540 - 270)}deg`; box.appendChild(p); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 3400);
 }
 function finishSession() {
   const s = st(), L = s.live;
@@ -167,6 +218,7 @@ function finishSession() {
   const prs = St.prEvents().filter((x) => x.id === id), nsets = ex.reduce((n, e) => n + e.sets.length, 0);
   s.live = null; save(); stopRest(); wake(false); buzz([40, 60, 40]); render(); window.scrollTo(0, 0);
   const dv = prev && prev.vol ? Math.round(pct(vol, prev.vol)) : null;
+  confetti();
   sheet(`<h3 style="font-size:22px">${SESSIONS[L.key].nom} terminé</h3>
     <div class="grid2" style="margin:16px 0"><div class="card" style="margin:0"><div class="num" style="font-size:26px">${n0(vol)}</div><div class="muted small">kg de volume</div></div><div class="card" style="margin:0"><div class="num" style="font-size:26px">${dur}</div><div class="muted small">minutes, ${nsets} séries</div></div></div>
     ${dv !== null ? `<p class="${dv >= 0 ? 'up' : 'down'}"><b>${dv >= 0 ? '+' : ''}${dv} %</b> de volume par rapport à ta dernière séance ${SESSIONS[L.key].nom}.</p>` : '<p class="muted small">C\'est ta première séance de ce type : elle sert de référence.</p>'}
@@ -399,7 +451,7 @@ function profil() {
 }
 const VIEWS = { today: home, train: training, progress, more, profil };
 export function render() {
-  const v = $('#view'), y = window.scrollY, k = ui.tab + (ui.tab === 'progress' ? ui.seg : '');
+  const v = $('#view'), y = window.scrollY, k = ui.tab + (ui.tab === 'progress' ? ui.seg : '') + (ui.tab === 'train' && st().live ? `.${ui.exi}` : '');
   if (k !== render.k) { render.k = k; v.innerHTML = VIEWS[ui.tab](); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   else patch(v, VIEWS[ui.tab]());
   $$('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
@@ -468,6 +520,14 @@ const A = {
   seg: (el) => { ui.seg = el.dataset.v; render(); },
   closeSheet: () => closeSheet(),
   gyro: () => enableGyro(),
+  guide: (el) => { const n = el.dataset.n, r = St.records().find((x) => x.n === n); sheet(Gd.guideHtml(n, r ? `${nf(r.e1rm, 0)} kg (${nf(r.kg)} kg × ${r.reps})` : '')); },
+  figpause: () => { const f = $('#gfig'); if (f) { if (f.animationsPaused()) f.unpauseAnimations(); else f.pauseAnimations(); } },
+  sessPreview: (el) => sessPreview(el.dataset.key),
+  exgo: (el) => { ui.exi = +el.dataset.i; render(); window.scrollTo(0, 0); },
+  sstep: (el) => {
+    const t = st().live.ex[+el.dataset.i].sets[+el.dataset.j], k = el.dataset.k, v = Math.max(0, Math.round(((num(t[k]) || 0) + +el.dataset.d) * 100) / 100);
+    t[k] = String(v); const inp = $(`[data-set="${el.dataset.i}.${el.dataset.j}.${k}"]`); if (inp) inp.value = nf(v, 2); save(); buzz(8);
+  },
   pacc: (el) => { Pf.ui.open[el.dataset.id] = !Pf.ui.open[el.dataset.id]; render(); },
   badge: (el) => sheet(Pf.badgeSheetHtml(el.dataset.id), (r) => tilt($('.coin3', r), 14)),
   pfilter: (el) => { Pf.ui.filter = el.dataset.v; render(); },
@@ -488,7 +548,11 @@ const A = {
     const t = st().live.ex[+el.dataset.i].sets[+el.dataset.j];
     if (!t.done && !(num(t.reps) > 0)) { toast('Entre le nombre de répétitions, puis valide la série.'); return; }
     t.done = !t.done; save(); render();
-    if (t.done) { buzz(18); startRest(st().settings.rest); } else stopRest();
+    if (t.done) {
+      buzz(18); startRest(st().settings.rest);
+      const b = $(`.ok[data-i="${el.dataset.i}"][data-j="${el.dataset.j}"]`); if (b) burst(b);
+      if (st().live.ex[+el.dataset.i].sets.every((x) => x.done)) { buzz([30, 50, 30, 50, 60]); const f = $('.focus'); if (f) burst($('.exok') || f, 22); }
+    } else stopRest();
   },
   finishSession, cancelSession: () => { if (confirm('Abandonner cette séance ? Les séries saisies seront perdues.')) { st().live = null; save(); stopRest(); wake(false); render(); } },
   range: (el) => { ui.range = +el.dataset.v; render(); },
