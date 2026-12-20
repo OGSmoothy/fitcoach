@@ -319,8 +319,9 @@ St.onSync(() => { const b = $('#syncbadge'); if (b) { b.className = `sync ${St.s
 // =====================================================================
 const VIEWS = { today: home, train: training, progress, more };
 export function render() {
-  const v = $('#view'), y = window.scrollY;
+  const v = $('#view'), y = window.scrollY, k = ui.tab + (ui.tab === 'progress' ? ui.seg : '');
   v.innerHTML = VIEWS[ui.tab]();
+  if (k !== render.k) { render.k = k; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   $$('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
   window.scrollTo(0, y);
 }

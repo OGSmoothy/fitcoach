@@ -2,6 +2,8 @@ import { init } from './app.js';
 import { toast } from './ui.js';
 
 init();
+const sp = document.getElementById('splash');
+if (sp) setTimeout(() => sp.remove(), 2000);
 if ('serviceWorker' in navigator) {
   const avait = !!navigator.serviceWorker.controller;
   // Une nouvelle version prend la main : on propose de recharger pour l'afficher.

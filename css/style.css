@@ -205,3 +205,57 @@ code.key { display: block; word-break: break-all; font: 500 12.5px/1.5 ui-monosp
 button.hist { cursor: pointer; }
 .stack-h { display: flex; gap: 8px; }
 body:has(.timerbar.on) #app { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 140px); }
+
+
+/* ===== v4 : verre, lueurs, mouvement ===== */
+:root { --glass: rgba(26, 26, 28, .55); --glass-line: rgba(255, 255, 255, .09); --glow: 0 0 0 1px rgba(255, 107, 44, .35), 0 10px 40px -6px rgba(255, 107, 44, .45); }
+/* ambiance : deux halos diffus derrière tout, qui dérivent lentement */
+body::before, body::after { content: ""; position: fixed; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(70px); pointer-events: none; will-change: transform; }
+body::before { top: -30vmax; right: -28vmax; background: radial-gradient(circle, rgba(255, 107, 44, .26), transparent 65%); animation: drift 22s ease-in-out infinite alternate; }
+body::after { bottom: -34vmax; left: -34vmax; background: radial-gradient(circle, rgba(183, 168, 245, .16), transparent 65%); animation: drift 28s ease-in-out infinite alternate-reverse; }
+@keyframes drift { to { transform: translate3d(-6vmax, 5vmax, 0) scale(1.12); } }
+
+/* cartes en verre dépoli */
+.card:not(.today) { background: linear-gradient(145deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)), var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); }
+.card.flat { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* carte orange : lueur + reflet qui passe de temps en temps */
+.card.today { position: relative; overflow: hidden; box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.card.today::after { content: ""; position: absolute; inset: -40% auto -40% -60%; width: 45%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent); transform: skewX(-18deg); animation: sheen 7s ease-in-out 1.6s infinite; pointer-events: none; }
+@keyframes sheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+
+/* barre de navigation : verre clair + pastille orange qui rayonne */
+.tabs nav { background: rgba(243, 242, 238, .84); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); border: 1px solid rgba(255, 255, 255, .38); box-shadow: 0 14px 36px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.tabs button[aria-current=page] { box-shadow: 0 4px 20px rgba(255, 107, 44, .65); }
+.tabs button:active { transform: scale(.94); }
+.tabs button { transition: background .25s, color .25s, box-shadow .25s, transform .12s; }
+
+/* boutons */
+.btn.primary { box-shadow: 0 6px 24px -4px rgba(255, 107, 44, .55); }
+.btn.capsule { box-shadow: 0 6px 22px -6px rgba(243, 242, 238, .35); }
+.round { transition: transform .12s, background .15s; } .round:active { background: var(--signal); color: var(--ink); }
+.timerbar { box-shadow: var(--glow); }
+.timerbar.end { box-shadow: 0 0 0 1px rgba(243, 242, 238, .6), 0 10px 40px -6px rgba(243, 242, 238, .5); }
+
+/* feuilles et messages en verre */
+.sheet-bg { background: rgba(0, 0, 0, .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sheet { background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .02)), rgba(26, 26, 28, .8); border: 1px solid var(--glass-line); border-bottom: 0; -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); box-shadow: 0 -20px 60px rgba(0, 0, 0, .5); }
+.toast { background: rgba(243, 242, 238, .86); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border: 1px solid rgba(255, 255, 255, .5); animation: drop .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes drop { from { transform: translateY(-16px); opacity: 0; } }
+
+/* un changement d'onglet fait entrer les blocs l'un après l'autre */
+#view.enter > * { animation: rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+#view.enter > :nth-child(2) { animation-delay: .04s; } #view.enter > :nth-child(3) { animation-delay: .08s; } #view.enter > :nth-child(4) { animation-delay: .12s; }
+#view.enter > :nth-child(5) { animation-delay: .16s; } #view.enter > :nth-child(6) { animation-delay: .2s; } #view.enter > :nth-child(n+7) { animation-delay: .24s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+
+/* ===== écran d'ouverture ===== */
+#splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--signal) url(../img/topo.svg) center/cover; animation: splash-out .45s ease 1.35s forwards; }
+#splash .halo { position: absolute; width: 90vmin; height: 90vmin; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .38), transparent 62%); opacity: 0; animation: halo 1.4s ease .1s forwards; }
+#splash svg { position: relative; width: min(64vw, 340px); overflow: visible; fill: #0E0E0F; stroke: #0E0E0F; stroke-width: 40; stroke-linejoin: round; }
+#splash .l { opacity: 0; transform: translateY(26px); transform-box: fill-box; animation: letter .55s cubic-bezier(.2, .9, .2, 1) forwards; }
+#splash .l1 { animation-delay: .14s; } #splash .l2 { animation-delay: .28s; } #splash .l0 { animation-delay: 0s; }
+@keyframes letter { to { opacity: 1; transform: none; } }
+@keyframes halo { 40% { opacity: 1; } to { opacity: .55; transform: scale(1.15); } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { #splash { animation: splash-out .2s ease .4s forwards !important; } #splash .l { opacity: 1; transform: none; animation: none !important; } }
