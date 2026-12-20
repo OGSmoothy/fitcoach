@@ -60,7 +60,7 @@ function home() {
   const track = (v, max) => `<div class="track" style="margin-top:8px"><i style="--c:var(--text);width:${Math.min(100, max ? (v / max) * 100 : 0)}%"></i></div>`;
 
   return `
-  <div class="top"><div><div class="date">${cap(fdate(d))}</div><h1>Aujourd'hui</h1></div><span class="badge"><i class="dot" style="--c:${kindColor(k)}"></i>${dayTag}</span></div>
+  ${mast({ kicker: salut(), title: cap(fdate(d, { weekday: 'long' })), sub: fdate(d, { month: 'long', year: 'numeric' }), num: fdate(d, { day: 'numeric' }), right: `<span class="badge"><i class="dot" style="--c:${kindColor(k)}"></i>${dayTag}</span>` })}
   ${action}
   <h2>Poids</h2>
   <section class="hero card" aria-label="Poids"><div class="row between"><div class="num big">${nf(cw)}<small>kg</small></div>${dd.w ? '<button class="btn small" data-act="weighSheet">Modifier</button>' : ''}</div>
@@ -87,7 +87,7 @@ function training() {
     return `<button class="card sesscard" data-act="startSession" data-key="${key}" style="display:flex"><div class="plateicon" style="--c:${SESS_COL[key]}">${S0.nom[0]}</div><div class="grow"><h3>${S0.nom}${k.key === key ? ' <span class="tag now">aujourd\'hui</span>' : ''}</h3><p class="muted small">${JOURS[S0.jourIdx]} · ${S0.ex.length} exercices${last ? ` · dernière fois ${sdate(last.date)}` : ''}</p></div></button>`;
   };
   const hist = s.sessions.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
-  return `<div class="top"><div><div class="date">4 séances de force, 1 cardio</div><h1>Séance</h1></div></div>
+  return `${mast({ kicker: '4 séances de force, 1 cardio', title: 'Séance' })}
     ${KEYS.map(card).join('')}
     <button class="card sesscard" data-act="cardioSheet" style="display:flex"><div class="plateicon" style="--c:${SESS_COL.cardio}">C</div><div class="grow"><h3>Cardio fondamental${k.type === 'cardio' ? ' <span class="tag now">aujourd\'hui</span>' : ''}</h3><p class="muted small">${JOURS[s.settings.cardioDay]} · zone 2, ${zone2()}</p></div></button>
     <h2>Dernières séances</h2><div class="card">${hist.length ? hist.map(histRow).join('') : '<p class="empty small">Tes séances terminées apparaîtront ici.</p>'}</div>
@@ -115,7 +115,7 @@ function liveView() {
   const L = st().live, S0 = SESSIONS[L.key], rest = st().settings.rest;
   const hasShoulder = L.ex.some((e) => e.epaule);
   const total = L.ex.reduce((n, e) => n + e.sets.length, 0), done = L.ex.reduce((n, e) => n + e.sets.filter((t) => t.done).length, 0);
-  return `<div class="top"><div><div class="date"><span id="elapsed">${mmss(Math.floor((Date.now() - L.start) / 1000))}</span> · ${done} / ${total} séries</div><h1>${S0.nom}</h1></div><button class="btn small ghost danger" data-act="cancelSession">Abandonner</button></div>
+  return `${mast({ kicker: `<span id="elapsed">${mmss(Math.floor((Date.now() - L.start) / 1000))}</span> · ${done} / ${total} séries`, title: S0.nom, right: '<button class="btn small ghost danger" data-act="cancelSession">Abandonner</button>' })}
   <div class="track" style="margin:-6px 0 14px"><i style="--c:var(--signal);width:${total ? (done / total) * 100 : 0}%"></i></div>
   <div class="card flat small"><b>Échauffement :</b> monte à 25 %, puis 50 %, puis 75 % de ta charge avant les séries de travail.${hasShoulder ? '<br><b>Épaule droite :</b> charges progressives, arrête dès que tu sens de l\'instabilité.' : ''}</div>
   <div class="range" role="group" aria-label="Temps de repos">${[90, 120, 180].map((v) => `<button data-act="restSet" data-v="${v}" aria-pressed="${rest === v}">Repos ${mmss(v)}</button>`).join('')}</div>
@@ -199,7 +199,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function progress() {
   const seg = `<div class="seg" role="group" aria-label="Rubrique">${[['poids', 'Poids'], ['force', 'Force'], ['cardio', 'Cardio']].map(([v, l]) => `<button data-act="seg" data-v="${v}" aria-pressed="${ui.seg === v}">${l}</button>`).join('')}</div>`;
   const body = { poids: weightTab, force: forceTab, cardio: cardioTab }[ui.seg]();
-  return `<div class="top"><div><div class="date">${{ poids: 'Perte de poids', force: 'Performances', cardio: 'Cardio fondamental' }[ui.seg]}</div><h1>Suivi</h1></div></div>${seg}${body}`;
+  return `${mast({ kicker: { poids: 'Perte de poids', force: 'Performances', cardio: 'Cardio fondamental' }[ui.seg], title: 'Suivi' })}${seg}${body}`;
 }
 
 function weightTab() {
@@ -294,7 +294,7 @@ function exSheet(name) {
 function more() {
   const s = st();
   const f = (k, v, l) => `<label class="field"><span>${l}</span><input type="text" inputmode="decimal" autocomplete="off" name="${k}" value="${v}"></label>`;
-  return `<div class="top"><div><div class="date">Compléments, réglages, sauvegarde</div><h1>Plus</h1></div></div>
+  return `${mast({ kicker: 'Compléments, réglages, sauvegarde', title: 'Plus' })}
   <h2 style="margin-top:8px">Compléments</h2><div class="card">${SUPPS.map((x) => `<div class="ing"><span><b>${x.nom}</b> <span class="muted">${x.marque}</span><div class="tiny muted">${x.quand}</div></span><span class="q">${x.dose}</span></div>`).join('')}</div>
   <h2>Réglages</h2>
   <form class="card" data-form="settings"><div class="grid2">
@@ -313,6 +313,14 @@ function more() {
 }
 const syncLabel = () => ({ inactif: 'Pas encore sauvegardé', attente: 'Modifications en attente', envoi: 'Envoi en cours', ok: `Sauvegardé à ${new Date(St.sync.quand).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`, erreur: 'Échec de la sauvegarde, nouvel essai à la prochaine modification' }[St.sync.etat]);
 St.onSync(() => { const b = $('#syncbadge'); if (b) { b.className = `sync ${St.sync.etat}`; b.innerHTML = `<i></i>${syncLabel()}`; } });
+
+
+// En-tête commun : logo, titre, repère de contexte, et un grand chiffre pour l'accueil.
+const salut = () => { const h = new Date().getHours(); return h < 5 ? 'Encore debout' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir'; };
+const mast = ({ kicker, title, sub = '', right = '', num = '' }) => `<header class="mast${num ? ' big' : ''}">
+  <div class="mast-bar"><img class="mark" src="icons/logo.svg" alt="MPC" width="36" height="36">${right}</div>
+  <div class="mast-main"><div class="mast-t"><div class="kick"><i></i>${kicker}</div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${num ? `<div class="mast-num" aria-hidden="true">${num}</div>` : ''}</div>
+</header>`;
 
 // =====================================================================
 // RENDU et ACTIONS
