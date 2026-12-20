@@ -60,7 +60,8 @@ function home() {
   const track = (v, max) => `<div class="track" style="margin-top:8px"><i style="--c:var(--text);width:${Math.min(100, max ? (v / max) * 100 : 0)}%"></i></div>`;
 
   return `
-  ${mast({ kicker: salut(), title: cap(fdate(d, { weekday: 'long' })), sub: fdate(d, { month: 'long', year: 'numeric' }), num: fdate(d, { day: 'numeric' }), right: `<span class="badge"><i class="dot" style="--c:${kindColor(k)}"></i>${dayTag}</span>` })}
+  ${mast({ kicker: salut(), left: cdChip(), title: cap(fdate(d, { weekday: 'long' })), sub: `${fdate(d, { month: 'long', year: 'numeric' })} · ${pre ? `J-${-diff}` : `Jour ${diff + 1}`}`, num: fdate(d, { day: 'numeric' }) })}
+  ${ticker(d)}
   ${action}
   <h2>Poids</h2>
   <section class="hero card" aria-label="Poids"><div class="row between"><div class="num big">${nf(cw)}<small>kg</small></div>${dd.w ? '<button class="btn small" data-act="weighSheet">Modifier</button>' : ''}</div>
@@ -301,6 +302,7 @@ function more() {
     ${f('startW', s.settings.startW, 'Poids de départ (kg)')}${f('goalW', s.settings.goalW, 'Objectif final (kg)')}${f('midW', s.settings.midW, 'Objectif intermédiaire (kg)')}
     <label class="field"><span>Début du cycle</span><input type="date" name="start" value="${s.settings.start}"></label>
     ${f('steps', s.settings.steps, 'Pas par jour')}${f('wt', s.settings.water.train, 'Eau jour d\'entraînement (L)')}${f('wr', s.settings.water.rest, 'Eau jour de repos (L)')}
+    <label class="field"><span>Heure d'entraînement</span><input type="time" name="trainTime" value="${s.settings.trainTime || '18:00'}"></label>
     <label class="field"><span>Jour du cardio</span><select name="cardioDay">${[2, 5, 6].map((i) => `<option value="${i}" ${s.settings.cardioDay === i ? 'selected' : ''}>${JOURS[i]}</option>`).join('')}</select></label></div>
     <button class="btn primary block" style="margin-top:16px">Enregistrer les réglages</button></form>
   <h2>Sauvegarde</h2>
@@ -315,10 +317,44 @@ const syncLabel = () => ({ inactif: 'Pas encore sauvegardé', attente: 'Modifica
 St.onSync(() => { const b = $('#syncbadge'); if (b) { b.className = `sync ${St.sync.etat}`; b.innerHTML = `<i></i>${syncLabel()}`; } });
 
 
+// Prochain entraînement (force ou cardio, pas encore fait) et compte à rebours jusqu'à l'heure habituelle.
+function nextTraining() {
+  const s = st(), d0 = today(), [hh, mm] = (s.settings.trainTime || '18:00').split(':').map(Number);
+  for (let i = 0; i < 9; i++) {
+    const dt = addDays(d0, i);
+    if (dt < s.settings.start) continue;
+    const k = kind(dt);
+    if (k.type === 'repos') continue;
+    if (sessionsOn(dt).some((x) => (k.type === 'lift' ? x.key === k.key : x.key === 'cardio'))) continue;
+    const [y, m, dd] = dt.split('-').map(Number);
+    return { dt, at: new Date(y, m - 1, dd, hh || 0, mm || 0), nom: k.type === 'lift' ? SESSIONS[k.key].nom : 'Cardio' };
+  }
+  return null;
+}
+function cdText(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000)), j = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60, p = (n) => String(n).padStart(2, '0');
+  return j ? `${j} j ${p(h)} h` : h ? `${h} h ${p(m)}` : `${p(m)}:${p(sec)}`;
+}
+function countdown() {
+  if (st().live) return { nom: SESSIONS[st().live.key].nom, txt: 'En cours', go: true };
+  const n = nextTraining();
+  if (!n) return null;
+  const ms = n.at - Date.now();
+  return ms <= 0 ? { nom: n.nom, txt: "À toi de jouer", go: true } : { nom: n.nom, txt: cdText(ms), go: false };
+}
+const cdChip = () => { const c = countdown(); return c ? `<div class="cd${c.go ? ' go' : ''}" id="cd" aria-live="off"><span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b></div>` : ''; };
+const tickCd = () => { const e = $('#cd'); if (!e) return; const c = countdown(); if (!c) return; e.className = `cd${c.go ? ' go' : ''}`; e.innerHTML = `<span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b>`; };
+const ticker = (d) => {
+  const t = `${fdate(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`.toUpperCase();
+  const item = `<span class="tk">${t}</span><i class="tk-sep"></i>`;
+  const half = item.repeat(3);
+  return `<div class="ticker" aria-hidden="true"><div class="ticker-track" style="animation-delay:-${((Date.now() / 1000) % 60).toFixed(2)}s"><div>${half}</div><div>${half}</div></div></div>`;
+};
+
 // En-tête commun : logo, titre, repère de contexte, et un grand chiffre pour l'accueil.
 const salut = () => { const h = new Date().getHours(); return h < 5 ? 'Encore debout' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir'; };
-const mast = ({ kicker, title, sub = '', right = '', num = '' }) => `<header class="mast${num ? ' big' : ''}">
-  <div class="mast-bar"><img class="mark" src="icons/logo.svg" alt="MPC" width="36" height="36">${right}</div>
+const mast = ({ kicker, title, sub = '', right = '', left = '', num = '' }) => `<header class="mast${num ? ' big' : ''}">
+  <div class="mast-bar"><div class="mast-l"><img class="mark" src="icons/logo.svg" alt="MPC" width="36" height="36">${left}</div>${right}</div>
   <div class="mast-main"><div class="mast-t"><div class="kick"><i></i>${kicker}</div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${num ? `<div class="mast-num" aria-hidden="true">${num}</div>` : ''}</div>
 </header>`;
 
@@ -333,7 +369,7 @@ export function render() {
   $$('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
   window.scrollTo(0, y);
 }
-setInterval(() => { const e = $('#elapsed'); if (e && st().live) e.textContent = mmss(Math.floor((Date.now() - st().live.start) / 1000)); }, 1000);
+setInterval(() => { tickCd(); const e = $('#elapsed'); if (e && st().live) e.textContent = mmss(Math.floor((Date.now() - st().live.start) / 1000)); }, 1000);
 
 const A = {
   tab: (el) => { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
@@ -382,7 +418,7 @@ const FORMS = {
   settings: (f) => {
     const g = (n) => num(f[n].value);
     const se = st().settings;
-    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
+    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
     save(); render(); toast('Réglages enregistrés.');
   },
 };
