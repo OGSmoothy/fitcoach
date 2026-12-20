@@ -17,7 +17,7 @@ const defaults = () => ({
   v: 1, savedAt: 0,
   settings: {
     start: '2026-12-21', startW: 154, goalW: 90, midW: 95, birth: '1992-08-01',
-    cardioDay: 5, rest: 120, steps: 6000, goalDate: '2027-12-21', trainTime: '18:00', water: { train: 3.5, rest: 3 },
+    cardioDay: 5, rest: 120, steps: 6000, weeklyLoss: 0.8, trainTime: '18:00', water: { train: 3.5, rest: 3 },
   },
   days: {}, sessions: [], live: null,
 });
@@ -229,8 +229,7 @@ export function activityKcal(d) {
 export function plannedKcal(d) { const k = kind(d), w = currentWeight(); return k.type === 'lift' ? Math.round(MET_NET.lift * w) : k.type === 'cardio' ? Math.round(4.3 * w * 0.75) : 0; }
 export function weekActivity(d) { let t = 0; for (let i = 0; i <= wd(d); i++) t += activityKcal(addDays(weekStart(d), i)).total; return t; }
 export function deficitTarget() {
-  const w = currentWeight(), { goalW, goalDate, start } = S.settings, from = today() > start ? today() : start;
-  const kg = Math.max(0, w - goalW), daysLeft = Math.max(1, Math.round((parse(goalDate) - parse(from)) / 864e5));
-  const perDay = Math.round(kg * KCAL_KG / daysLeft);
-  return { kg, daysLeft, perDay, kgWeek: perDay * 7 / KCAL_KG, pct: w ? (perDay * 7 / KCAL_KG) / w * 100 : 0, goalW, goalDate };
+  const w = currentWeight(), { goalW, weeklyLoss, start } = S.settings, rate = weeklyLoss > 0 ? weeklyLoss : 0.8, from = today() > start ? today() : start;
+  const kg = Math.max(0, w - goalW), perDay = Math.round(rate * KCAL_KG / 7), daysLeft = Math.ceil(kg / rate * 7);
+  return { kg, rate, perDay, kgWeek: rate, daysLeft, goalDate: addDays(from, daysLeft), pct: w ? rate / w * 100 : 0, goalW };
 }

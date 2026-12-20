@@ -83,10 +83,10 @@ function energyCard(d, cw, k, sessDone) {
   const left = Math.max(0, T.perDay - a.total), cover = T.perDay ? Math.min(100, (a.total / T.perDay) * 100) : 0;
   const goal = T.kg <= 0
     ? `<div class="row between"><div><div class="tiny muted">Objectif du programme</div><div class="num" style="font-size:22px">Atteint</div></div><div class="tiny muted" style="text-align:right">${nf(T.goalW)} kg : tu passes en maintien.</div></div>`
-    : `<div class="tiny muted">Objectif du programme</div><div class="num goalnum">−${n0(T.perDay)}<small>kcal par jour</small></div><div class="small muted" style="margin-top:6px">pour ${nf(T.goalW)} kg le ${fdate(T.goalDate, { day: 'numeric', month: 'long', year: 'numeric' })}, soit ${nf(T.kgWeek)} kg par semaine</div>
+    : `<div class="tiny muted">Objectif du programme</div><div class="num goalnum">−${n0(T.perDay)}<small>kcal par jour</small></div><div class="small muted" style="margin-top:6px">soit ${nf(T.rate)} kg perdus par semaine, ${nf(T.goalW)} kg atteints vers le ${fdate(T.goalDate, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
       <div class="track" style="margin-top:12px"><i style="--c:var(--signal);width:${cover}%"></i></div>
-      <p class="small muted" style="margin-top:10px">${a.total ? `L'activité couvre ${Math.round(cover)} % de l'objectif du jour : il reste environ <b style="color:var(--text)">${n0(left)} kcal</b> à économiser dans l'assiette.` : "Dès que tu bouges, ton activité vient réduire ce qu'il reste à économiser dans l'assiette."}</p>
-      ${T.pct > 1 ? `<p class="tiny" style="margin-top:8px;color:var(--amber)">Ce rythme dépasse 1 % du poids par semaine, c'est exigeant. Tu peux repousser la date dans Plus, Réglages.</p>` : ''}`;
+      <p class="small muted" style="margin-top:10px">${a.total ? `L'activité couvre ${Math.round(cover)} % de l'objectif du jour : ${left ? `il reste environ <b style="color:var(--text)">${n0(left)} kcal</b> à économiser dans l'assiette.` : "ton activité suffit, rien à économiser dans l'assiette."}` : "Dès que tu bouges, ton activité vient réduire ce qu'il reste à économiser dans l'assiette."}</p>
+      ${T.pct > 1 ? `<p class="tiny" style="margin-top:8px;color:var(--amber)">Ce rythme dépasse 1 % du poids par semaine, c'est exigeant. Tu peux baisser le rythme dans Plus, Réglages.</p>` : ''}`;
   return `<h2>Dépense du jour</h2><div class="card burn">
     <div class="num" style="font-size:44px">${n0(a.total)}<small>kcal</small></div><div class="muted small" style="margin:4px 0 14px">brûlées par ton activité aujourd'hui</div>
     ${row('lift', 'Séance', sessSub, a.sess)}${row('foot', 'Pas', `${n0(steps)} pas`, a.steps)}
@@ -324,7 +324,7 @@ function more() {
     ${f('startW', s.settings.startW, 'Poids de départ (kg)')}${f('goalW', s.settings.goalW, 'Objectif final (kg)')}${f('midW', s.settings.midW, 'Objectif intermédiaire (kg)')}
     <label class="field"><span>Début du cycle</span><input type="date" name="start" value="${s.settings.start}"></label>
     ${f('steps', s.settings.steps, 'Pas par jour')}${f('wt', s.settings.water.train, 'Eau jour d\'entraînement (L)')}${f('wr', s.settings.water.rest, 'Eau jour de repos (L)')}
-    <label class="field"><span>Date de l'objectif final</span><input type="date" name="goalDate" value="${s.settings.goalDate || '2027-12-21'}"></label>
+    ${f('wl', nf(s.settings.weeklyLoss || 0.8), 'Perte visée par semaine (kg)')}
     <label class="field"><span>Heure d'entraînement</span><input type="time" name="trainTime" value="${s.settings.trainTime || '18:00'}"></label>
     <label class="field"><span>Jour du cardio</span><select name="cardioDay">${[2, 5, 6].map((i) => `<option value="${i}" ${s.settings.cardioDay === i ? 'selected' : ''}>${JOURS[i]}</option>`).join('')}</select></label></div>
     <button class="btn primary block" style="margin-top:16px">Enregistrer les réglages</button></form>
@@ -440,7 +440,7 @@ const FORMS = {
   settings: (f) => {
     const g = (n) => num(f[n].value);
     const se = st().settings;
-    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', goalDate: f.goalDate.value || se.goalDate, water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
+    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', weeklyLoss: Math.min(2, Math.max(0.1, g('wl') ?? se.weeklyLoss)), water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
     save(); render(); toast('Réglages enregistrés.');
   },
 };
