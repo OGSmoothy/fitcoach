@@ -313,7 +313,8 @@ function podium() {
 }
 
 // ---------------------------------------------------------------- vue
-export const ui = { filter: 'all' };
+export const ui = { filter: 'all', open: {} };
+const acc = (id, title, meta, html) => { const o = !!ui.open[id]; return `<section class="acc${o ? ' open' : ''}"><button class="acc-h" data-act="pacc" data-id="${id}" aria-expanded="${o}"><span class="acc-t">${title}</span><span class="acc-m">${meta}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="acc-b"><div class="acc-i">${html}</div></div></section>`; };
 const FILTERS = [['all', 'Tous'], ['got', 'Débloqués'], ['todo', 'À débloquer']];
 
 export function body() {
@@ -369,11 +370,12 @@ export function body() {
   // XP
   const xp = xpParts(c).map(([l, v]) => `<div class="ing"><span>${l}</span><span class="q"><b style="color:var(--text)">+${n0(v)}</b> XP</span></div>`).join('');
 
+  const nrec = recordList(c).length;
   return `${card}${streak}
-  <h2>Succès</h2>${succes}
-  <h2>Records</h2>${podium()}<div class="recgrid">${recs || '<div class="card empty" style="grid-column:1/-1">Tes records apparaîtront dès les premières séances.</div>'}</div>
-  <h2>Chiffres fous</h2>${funHero}<div class="grid2 fungrid">${funGrid}</div>
-  <h2>D'où vient l'XP</h2><div class="card"><div class="tiny muted" style="margin-bottom:6px">Chaque séance, pas, litre d'eau et kilo perdu te fait monter de niveau.</div>${xp}</div>`;
+  ${acc('succes', 'Succès', `${got}/${tot}`, succes)}
+  ${acc('records', 'Records', `${nrec}`, `${podium()}<div class="recgrid">${recs || '<div class="card empty" style="grid-column:1/-1">Tes records apparaîtront dès les premières séances.</div>'}</div>`)}
+  ${acc('fous', 'Chiffres fous', `${nf(fs.km, fs.km < 100 ? 1 : 0)} km`, `${funHero}<div class="grid2 fungrid">${funGrid}</div>`)}
+  ${acc('xp', "D'où vient l'XP", `${n0(L.xp)} XP`, `<div class="card"><div class="tiny muted" style="margin-bottom:6px">Chaque séance, pas, litre d'eau et kilo perdu te fait monter de niveau.</div>${xp}</div>`)}`;
 }
 
 // ---------------------------------------------------------------- fiche d'un succès

@@ -459,3 +459,17 @@ input[type=time] { width: 100%; min-height: 48px; padding: 10px 14px; border-rad
 
 .hero.card { padding: 18px; }
 .pc-edit .pn { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.acc { margin: 12px 0 0; border-radius: 22px; background: linear-gradient(145deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02)), var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.acc-h { width: 100%; display: flex; align-items: center; gap: 10px; padding: 18px; text-align: left; }
+.acc-t { font: 600 19px var(--display); letter-spacing: -.02em; flex: 1; }
+.acc-m { font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.acc-h svg { width: 22px; height: 22px; stroke: var(--signal); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; flex: none; }
+.acc.open .acc-h svg { transform: rotate(180deg); }
+.acc.open { border-color: rgba(255, 107, 44, .35); }
+.acc-b { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s cubic-bezier(.2, .8, .2, 1); }
+.acc.open .acc-b { grid-template-rows: 1fr; }
+.acc-i { overflow: hidden; min-height: 0; visibility: hidden; padding: 0 12px; transition: visibility 0s .35s; }
+.acc.open .acc-i { visibility: visible; padding-bottom: 12px; transition-delay: 0s; }
+.acc-i .card { background: var(--s1) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) { .acc-b, .acc-h svg { transition: none; } }

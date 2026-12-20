@@ -468,6 +468,7 @@ const A = {
   seg: (el) => { ui.seg = el.dataset.v; render(); },
   closeSheet: () => closeSheet(),
   gyro: () => enableGyro(),
+  pacc: (el) => { Pf.ui.open[el.dataset.id] = !Pf.ui.open[el.dataset.id]; render(); },
   badge: (el) => sheet(Pf.badgeSheetHtml(el.dataset.id), (r) => tilt($('.coin3', r), 14)),
   pfilter: (el) => { Pf.ui.filter = el.dataset.v; render(); },
   profileEdit: () => sheet(`<h3 style="font-size:20px;margin-bottom:10px">Ton pseudo</h3><form data-form="name"><label class="field"><span>Pseudo affiché sur ta carte</span><input type="text" name="name" data-live="name" maxlength="16" value="${esc(st().settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label><button class="btn primary block" style="margin-top:14px">Enregistrer</button></form>`),
