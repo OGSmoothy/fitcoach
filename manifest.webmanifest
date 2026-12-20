@@ -1,14 +1,14 @@
 {
   "name": "MPC, My Personal Coach",
   "short_name": "MPC",
-  "description": "Suivi de perte de poids, repas et entraînement.",
+  "description": "Suivi de perte de poids, d'entraînement, de pas et d'eau.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#15171A",
-  "theme_color": "#15171A",
+  "background_color": "#0E0E0F",
+  "theme_color": "#0E0E0F",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

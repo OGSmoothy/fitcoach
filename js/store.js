@@ -1,4 +1,4 @@
-import { LIFT_DAYS, MEALS, FOOD_BY_NAME } from './data.js';
+import { LIFT_DAYS, SESSIONS } from './data.js';
 
 const K_STATE = 'mpc.state.v1', K_BK = 'mpc.cle', K_PUSH = 'mpc.dernierEnvoi';
 const SB = 'https://vuqgzjuavptpatxfpwdi.supabase.co';
@@ -18,9 +18,8 @@ const defaults = () => ({
   settings: {
     start: '2026-12-21', startW: 154, goalW: 90, midW: 95, birth: '1992-08-01',
     cardioDay: 5, rest: 120, steps: 6000, water: { train: 3.5, rest: 3 },
-    targets: { train: { kcal: 2417, p: 191, c: 260, l: 70 }, rest: { kcal: 2197, p: 188, c: 205, l: 69 } },
   },
-  days: {}, sessions: [], measures: {}, checkins: {}, live: null,
+  days: {}, sessions: [], live: null,
 });
 function load() {
   try {
@@ -43,27 +42,7 @@ export function kind(d) {
   if (i === S.settings.cardioDay) return { type: 'cardio' };
   return { type: 'repos' };
 }
-export const nutType = (d) => day(d).override || (kind(d).type === 'lift' ? 'train' : 'rest');
-
-// ---------- calculs nutrition ----------
-export function macros(name, q) {
-  const f = FOOD_BY_NAME[name];
-  if (!f) return { k: 0, p: 0, c: 0, l: 0 };
-  return { k: f.k * q, p: f.p * q, c: f.c * q, l: f.l * q };
-}
-const add = (a, b) => ({ k: a.k + b.k, p: a.p + b.p, c: a.c + b.c, l: a.l + b.l });
-const zero = () => ({ k: 0, p: 0, c: 0, l: 0 });
-export function mealTotals(meal, type) {
-  return meal[type].reduce((t, [n, q, o]) => (o === 'libre' ? t : add(t, macros(n, q))), zero());
-}
-export function dayPlanTotals(type) { return MEALS.reduce((t, m) => add(t, mealTotals(m, type)), zero()); }
-export function consumed(d) {
-  const dd = day(d), type = nutType(d);
-  let t = zero();
-  for (const m of MEALS) if (dd.meals && dd.meals[m.id]) t = add(t, mealTotals(m, type));
-  for (const e of dd.extras || []) t = add(t, { k: e.k, p: e.p, c: e.c, l: e.l });
-  return t;
-}
+export const dayType = (d) => (kind(d).type === 'lift' ? 'train' : 'rest'); // sert à l'objectif d'eau
 
 // ---------- poids ----------
 export function weights() {
@@ -151,15 +130,82 @@ export async function checkRemote() {
   } catch { return { statut: 'hors-ligne' }; }
 }
 
-// ---------- photos (stockées sur le téléphone uniquement) ----------
-const idb = () => new Promise((res, rej) => {
-  const r = indexedDB.open('mpc-photos', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' });
-  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-});
-const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('p', mode); const q = fn(t.objectStore('p')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); }); };
-export const photosAll = () => tx('readonly', (s) => s.getAll()).then((l) => l.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id));
-export const photoAdd = (p) => tx('readwrite', (s) => s.put(p));
-export const photoDel = (id) => tx('readwrite', (s) => s.delete(id));
+export function wipe() { [K_STATE, K_BK, K_PUSH].forEach((k) => localStorage.removeItem(k)); }
 
-export function wipe() { [K_STATE, K_BK, K_PUSH].forEach((k) => localStorage.removeItem(k)); indexedDB.deleteDatabase('mpc-photos'); }
+// ---------- performances ----------
+export const repRange = (str) => { const m = /(\d+)(?:\s*-\s*(\d+))?/.exec(String(str)); return m ? [+m[1], +(m[2] || m[1])] : [8, 12]; };
+export const e1rm = (kg, reps) => (kg > 0 && reps > 0 ? kg * (1 + Math.min(reps, 20) / 30) : 0);
+const byDate = (a, b) => a.date.localeCompare(b.date) || a.id - b.id;
+export const liftSessions = () => S.sessions.filter((s) => s.key !== 'cardio' && s.ex).sort(byDate);
+
+/** Historique d'un exercice, du plus ancien au plus récent. */
+export function exHistory(name) {
+  const out = [];
+  for (const s of liftSessions()) {
+    const e = s.ex.find((x) => x.n === name); if (!e) continue;
+    const sets = e.sets.filter((t) => t.done && t.reps > 0);
+    if (!sets.length) continue;
+    const best = sets.reduce((m, t) => (e1rm(t.kg, t.reps) > e1rm(m.kg, m.reps) ? t : m), sets[0]);
+    out.push({ id: s.id, date: s.date, key: s.key, sets, vol: sets.reduce((v, t) => v + t.kg * t.reps, 0), top: Math.max(...sets.map((t) => t.kg)), e1rm: e1rm(best.kg, best.reps), best });
+  }
+  return out;
+}
+export function allExercises() {
+  const names = new Set(); liftSessions().forEach((s) => s.ex.forEach((e) => names.add(e.n)));
+  const order = Object.values(SESSIONS).flatMap((x) => x.ex.map((e) => e.n));
+  return [...names].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+}
+/** Records : meilleure charge estimée à 1 répétition, par exercice, avec la date où elle a été battue. */
+export function records() {
+  return allExercises().map((n) => {
+    const h = exHistory(n); const b = h.reduce((m, x) => (x.e1rm > m.e1rm ? x : m), h[0]);
+    return { n, e1rm: b.e1rm, kg: b.best.kg, reps: b.best.reps, date: b.date, first: h[0].e1rm, count: h.length };
+  }).filter((r) => r.e1rm > 0);
+}
+/** Charge conseillée pour la prochaine séance d'un exercice. */
+export function suggest(ex, key) {
+  const h = exHistory(ex.n).filter((x) => x.key === key); if (!h.length) return null;
+  const last = h[h.length - 1], inc = key === 'legs' ? 5 : 2;
+  const ranges = ex.reps.map(repRange), n = Math.min(last.sets.length, ranges.length);
+  const hitTop = last.sets.length >= ex.reps.length && last.sets.every((t, i) => t.reps >= ranges[Math.min(i, ranges.length - 1)][1]);
+  const miss = (x) => x.sets.filter((t, i) => t.reps < ranges[Math.min(i, ranges.length - 1)][0]).length;
+  const prev = h[h.length - 2];
+  if (hitTop) return { kg: last.top + inc, kind: 'up', text: `Tu as atteint le haut de la fourchette partout : passe à ${last.top + inc} kg.` };
+  if (prev && miss(last) >= 2 && miss(prev) >= 2) { const kg = Math.round((last.top * 0.9) * 2) / 2; return { kg, kind: 'down', text: `Deux séances sous la fourchette : allège à ${kg} kg et reconstruis.` }; }
+  return { kg: last.top, kind: 'hold', text: `Garde ${last.top} kg et vise le haut de la fourchette.` };
+}
+export const weekKey = (d) => weekStart(d);
+/** Volume (kg), séries, séances par semaine pour les n dernières semaines. */
+export function weeklyLoad(n = 8) {
+  const w0 = weekStart(today());
+  return [...Array(n)].map((_, i) => {
+    const a = addDays(w0, -7 * (n - 1 - i)), b = addDays(a, 6);
+    const ss = S.sessions.filter((x) => x.date >= a && x.date <= b);
+    const lifts = ss.filter((x) => x.key !== 'cardio'), car = ss.filter((x) => x.key === 'cardio');
+    return { a, b, now: i === n - 1, lifts: lifts.length, cardio: car.length, vol: lifts.reduce((v, x) => v + (x.vol || 0), 0), sets: lifts.reduce((v, x) => v + (x.ex || []).reduce((t, e) => t + e.sets.length, 0), 0), min: car.reduce((v, x) => v + (x.min || 0), 0) };
+  });
+}
+/** Projection du poids : régression linéaire sur la moyenne 7 jours des 4 dernières semaines. */
+export function projection() {
+  const avg = trend(weights()); if (avg.length < 2) return null;
+  const last = avg[avg.length - 1], from = addDays(last.d, -28), pts = avg.filter((p) => p.d >= from);
+  const span = (parse(pts[pts.length - 1].d) - parse(pts[0].d)) / 864e5;
+  if (pts.length < 4 || span < 7) return null;
+  const x = pts.map((p) => (parse(p.d) - parse(pts[0].d)) / 864e5), y = pts.map((p) => p.w), n = x.length;
+  const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
+  const den = x.reduce((a, xi) => a + (xi - mx) ** 2, 0); if (!den) return null;
+  const slope = x.reduce((a, xi, i) => a + (xi - mx) * (y[i] - my), 0) / den; // kg par jour
+  const dateFor = (target) => (slope < -0.005 && last.w > target ? addDays(last.d, Math.ceil((target - last.w) / slope)) : null);
+  return { slope, perWeek: slope * 7, last, mid: dateFor(S.settings.midW), goal: dateFor(S.settings.goalW), at: (days) => last.w + slope * days };
+}
+/** Chaque fois qu'une charge estimée à 1 répétition dépasse tout ce qui avait été fait avant (hors première séance). */
+export function prEvents() {
+  const best = {}, out = [];
+  for (const s of liftSessions()) for (const e of s.ex) {
+    const sets = e.sets.filter((t) => t.done && t.reps > 0); if (!sets.length) continue;
+    const b = sets.reduce((m, t) => (e1rm(t.kg, t.reps) > e1rm(m.kg, m.reps) ? t : m), sets[0]), v = e1rm(b.kg, b.reps);
+    if (best[e.n] && v > best[e.n] * 1.001) out.push({ id: s.id, date: s.date, n: e.n, kg: b.kg, reps: b.reps, gain: (v / best[e.n] - 1) * 100 });
+    best[e.n] = Math.max(best[e.n] || 0, v);
+  }
+  return out;
+}
