@@ -39,7 +39,7 @@ function home() {
 
   let action;
   if (live) action = todayCard({ tag: 'En cours', title: `${SESSIONS[live.key].nom}`, sub: `${live.ex.reduce((n, e) => n + e.sets.filter((t) => t.done).length, 0)} séries validées sur ${live.ex.reduce((n, e) => n + e.sets.length, 0)}`, btn: 'Reprendre la séance', act: 'tab', extra: 'data-tab="train"' });
-  else if (!dd.w) action = todayCard({ tag: 'À faire', title: 'Pèse-toi', sub: 'Le matin, à jeun, avant de manger.', body: `<div style="margin-top:14px">${weighForm(cw)}</div>` });
+  else if (St.weighWindow().due) action = todayCard({ tag: 'À faire', title: 'Pèse-toi', sub: 'Pesée de la semaine, une fois le dimanche à 18 h.', body: `<div style="margin-top:14px">${weighForm(cw)}</div>` });
   else if (pre) {
     const nx = nextLift(d);
     action = `<div class="card"><div class="row"><span class="plateicon" style="--c:var(--signal)">${-diff}</span><div class="grow"><h3 style="margin:0">Le cycle démarre ${fdate(s.settings.start, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><p class="muted small">${nx ? `Première séance : ${SESSIONS[nx.key].nom}. ` : ''}Tu peux déjà t'échauffer en notant ton poids de départ.</p></div></div></div>`;
@@ -66,6 +66,7 @@ function home() {
   ${action}
   <h2>Poids</h2>
   <section class="hero card" aria-label="Poids"><div class="row between"><div class="num big">${nf(cw)}<small>kg</small></div>${dd.w ? '<button class="btn small" data-act="weighSheet">Modifier</button>' : ''}</div>
+    ${nextWeigh()}
     ${barbell(lost, Math.ceil((s.settings.startW - s.settings.goalW) / 5))}
     <div class="meta"><span>${lost > 0 ? `−${nf(lost)} kg depuis le départ` : `Départ à ${nf(s.settings.startW)} kg`}</span><span class="${cw > s.settings.midW ? 'next' : 'muted'}">${cw > s.settings.midW ? `Prochain disque dans ${nf(nextPlate)} kg` : 'Zone objectif atteinte'}</span></div></section>
   <h2>Eau et pas</h2>
@@ -97,6 +98,10 @@ function energyCard(d, cw, k, sessDone) {
 }
 
 function nextLift(from) { for (let i = 0; i < 8; i++) { const dt = addDays(from, i), k = kind(dt); if (k.type === 'lift' && dt >= st().settings.start) return { ...k, date: dt }; } return null; }
+function nextWeigh() {
+  const w = St.weighWindow();
+  return `<div class="nextw${w.due ? ' due' : ''}" id="nw"><i></i><span>${w.due ? 'Pesée de la semaine à faire maintenant' : `Prochaine pesée dans <b>${cdText(w.next - Date.now())}</b>`}</span></div>`;
+}
 function weighSheet() { sheet(`<h3 style="margin-bottom:14px">Poids du jour</h3>${weighForm(St.currentWeight(), 'Modifier')}`); }
 
 // =====================================================================
@@ -242,9 +247,10 @@ function weightTab() {
     projCard = `<div class="card"><h3>Projection</h3><p class="muted small" style="margin-bottom:12px">Au rythme actuel de <b style="color:var(--text)">−${nf(Math.abs(pr.perWeek), 2)} kg par semaine</b> (4 dernières semaines).</p>
       <div class="ing" style="border-top:0"><span>${s.settings.midW} kg</span><span class="q"><b style="color:var(--text)">${pr.mid ? cap(fdate(pr.mid, { day: 'numeric', month: 'long', year: 'numeric' })) : 'déjà atteint'}</b></span></div>
       <div class="ing"><span>${s.settings.goalW} kg</span><span class="q"><b style="color:var(--text)">${pr.goal ? cap(fdate(pr.goal, { day: 'numeric', month: 'long', year: 'numeric' })) : '–'}</b></span></div></div>`;
-  } else projCard = `<div class="card"><h3>Projection</h3><p class="muted small">${pr ? 'Ton poids ne baisse pas pour l\'instant : la projection reviendra quand la tendance repartira.' : 'Il faut au moins une semaine de pesées régulières pour estimer à quelle date tu atteindras tes objectifs.'}</p></div>`;
+  } else projCard = `<div class="card"><h3>Projection</h3><p class="muted small">${pr ? 'Ton poids ne baisse pas pour l\'instant : la projection reviendra quand la tendance repartira.' : 'Il faut au moins trois pesées hebdomadaires (trois dimanches) pour estimer à quelle date tu atteindras tes objectifs.'}</p></div>`;
   const recent = all.slice(-7).reverse();
-  return `<div class="card"><h3>Poids du jour</h3>${weighForm(cw, dd.w ? 'Modifier' : 'Enregistrer')}</div>
+  const ww = St.weighWindow();
+  return `<div class="card"><h3>Pesée de la semaine</h3>${ww.due || dd.w ? weighForm(cw, dd.w ? 'Modifier' : 'Enregistrer') : `<p class="muted small">Une pesée par semaine, le dimanche à 18 h. Dernier poids : ${nf(cw)} kg.</p>${nextWeigh()}`}</div>
   <div class="grid2"><div class="card"><div class="num" style="font-size:28px">${lost > 0 ? '−' : ''}${nf(Math.abs(lost))}</div><div class="muted small">kg depuis le départ</div></div>
   <div class="card"><div class="num ${wk === null ? '' : wk <= 0 ? 'up' : 'down'}" style="font-size:28px">${wk === null ? '–' : (wk > 0 ? '+' : wk < 0 ? '−' : '') + nf(Math.abs(wk))}</div><div class="muted small">kg sur 7 jours (moyenne)</div></div></div>
   ${projCard}
@@ -368,7 +374,8 @@ function countdown() {
   return ms <= 0 ? { nom: n.nom, txt: "À toi de jouer", go: true } : { nom: n.nom, txt: cdText(ms), go: false };
 }
 const cdChip = () => { const c = countdown(); return c ? `<div class="cd${c.go ? ' go' : ''}" id="cd" aria-live="off"><span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b></div>` : ''; };
-const tickCd = () => { const e = $('#cd'); if (!e) return; const c = countdown(); if (!c) return; e.className = `cd${c.go ? ' go' : ''}`; e.innerHTML = `<span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b>`; };
+const tickNw = () => { const e = $('#nw'); if (e) e.outerHTML = nextWeigh(); };
+const tickCd = () => { tickNw(); const e = $('#cd'); if (!e) return; const c = countdown(); if (!c) return; e.className = `cd${c.go ? ' go' : ''}`; e.innerHTML = `<span class="cd-n">${c.nom}</span><b class="cd-t">${c.txt}</b>`; };
 const ticker = () => {
   const item = '<span class="tk">MY PERSONAL COACH</span><i class="tk-sep"></i>';
   const half = item.repeat(3);

@@ -51,6 +51,14 @@ export function weights() {
   const out = Object.entries(S.days).filter(([, v]) => v.w).map(([d, v]) => ({ d, w: v.w })).sort((a, b) => a.d.localeCompare(b.d));
   return out;
 }
+// Pesée hebdomadaire : le dimanche à 18 h. « Due » tant qu'aucune pesée n'a été faite depuis le dernier dimanche 18 h.
+export function weighWindow(now = new Date()) {
+  const t = iso(now); let s = addDays(t, -((wd(t) + 1) % 7));
+  const at = (d) => { const x = parse(d); x.setHours(18, 0, 0, 0); return x; };
+  if (at(s) > now) s = addDays(s, -7);
+  const due = at(s) <= now && !weights().some((p) => p.d >= s);
+  return { due, last: s, next: at(addDays(s, 7)) };
+}
 export const currentWeight = () => { const w = weights(); return w.length ? w[w.length - 1].w : S.settings.startW; };
 export function trend(list) {
   return list.map((p, i) => {
@@ -190,9 +198,9 @@ export function weeklyLoad(n = 8) {
 /** Projection du poids : régression linéaire sur la moyenne 7 jours des 4 dernières semaines. */
 export function projection() {
   const avg = trend(weights()); if (avg.length < 2) return null;
-  const last = avg[avg.length - 1], from = addDays(last.d, -28), pts = avg.filter((p) => p.d >= from);
+  const last = avg[avg.length - 1], from = addDays(last.d, -42), pts = avg.filter((p) => p.d >= from);
   const span = (parse(pts[pts.length - 1].d) - parse(pts[0].d)) / 864e5;
-  if (pts.length < 4 || span < 7) return null;
+  if (pts.length < 3 || span < 7) return null;
   const x = pts.map((p) => (parse(p.d) - parse(pts[0].d)) / 864e5), y = pts.map((p) => p.w), n = x.length;
   const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n;
   const den = x.reduce((a, xi) => a + (xi - mx) ** 2, 0); if (!den) return null;
