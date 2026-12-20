@@ -1,5 +1,6 @@
 import { SESSIONS, JOURS, CARDIO_TYPES, SUPPS } from './data.js';
 import * as St from './store.js';
+import * as Pf from './profil.js';
 import { $, $$, esc, n0, nf, num, fdate, cap, mmss, SESS_COL, barbell, weightChart, weekBars, barChart, lineChart, spark, marks, sheet, closeSheet, toast, patch } from './ui.js';
 
 const { today, addDays, wd, kind, day, setDay, save } = St;
@@ -325,6 +326,7 @@ function more() {
     <label class="field"><span>Début du cycle</span><input type="date" name="start" value="${s.settings.start}"></label>
     ${f('steps', s.settings.steps, 'Pas par jour')}${f('wt', s.settings.water.train, 'Eau jour d\'entraînement (L)')}${f('wr', s.settings.water.rest, 'Eau jour de repos (L)')}
     ${f('wl', nf(s.settings.weeklyLoss || 0.8), 'Perte visée par semaine (kg)')}
+    <label class="field"><span>Pseudo du profil</span><input type="text" name="name" maxlength="16" value="${esc(s.settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label>
     <label class="field"><span>Heure d'entraînement</span><input type="time" name="trainTime" value="${s.settings.trainTime || '18:00'}"></label>
     <label class="field"><span>Jour du cardio</span><select name="cardioDay">${[2, 5, 6].map((i) => `<option value="${i}" ${s.settings.cardioDay === i ? 'selected' : ''}>${JOURS[i]}</option>`).join('')}</select></label></div>
     <button class="btn primary block" style="margin-top:16px">Enregistrer les réglages</button></form>
@@ -383,20 +385,60 @@ const mast = ({ kicker, title, sub = '', right = '', left = '', num = '' }) => `
 // =====================================================================
 // RENDU et ACTIONS
 // =====================================================================
-const VIEWS = { today: home, train: training, progress, more };
+function profil() {
+  const L = Pf.level();
+  Pf.markSeen();
+  return `${mast({ kicker: `Niveau ${L.n}`, title: 'Profil', sub: `${L.title}, ${n0(L.xp)} XP` })}${Pf.body()}`;
+}
+const VIEWS = { today: home, train: training, progress, more, profil };
 export function render() {
   const v = $('#view'), y = window.scrollY, k = ui.tab + (ui.tab === 'progress' ? ui.seg : '');
   if (k !== render.k) { render.k = k; v.innerHTML = VIEWS[ui.tab](); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   else patch(v, VIEWS[ui.tab]());
   $$('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
   window.scrollTo(0, y);
+  newBadges();
+}
+let nbBusy = false;
+function newBadges() {
+  if (nbBusy) return; nbBusy = true;
+  try {
+    const f = Pf.checkAchievements();
+    if (f.length) {
+      const top = f[f.length - 1];
+      toast(`<b>Succès débloqué</b><div class="small">${esc(top.b.nom)}, ${Pf.tierLabel(top.b, top.i)}${f.length > 1 ? ` et ${f.length - 1} autre${f.length > 2 ? 's' : ''}` : ''}</div>`, [{ label: 'Voir', primary: true, run: () => { ui.tab = 'profil'; render(); window.scrollTo(0, 0); } }], 5000);
+    }
+  } catch (e) { console.error(e); } finally { nbBusy = false; }
 }
 setInterval(() => { tickCd(); const e = $('#elapsed'); if (e && st().live) e.textContent = mmss(Math.floor((Date.now() - st().live.start) / 1000)); }, 1000);
+
+// Inclinaison 3D : la carte suit le doigt, la médaille se fait tourner à la main.
+function tilt(coin) {
+  if (!coin) return;
+  const box = coin.parentElement; let x0 = null, r0 = 0;
+  box.style.touchAction = 'none';
+  box.addEventListener('pointerdown', (e) => { x0 = e.clientX; r0 = parseFloat(coin.style.getPropertyValue('--ry')) || 0; coin.classList.add('drag'); box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', (e) => { if (x0 !== null) coin.style.setProperty('--ry', `${r0 + (e.clientX - x0) * 1.2}deg`); });
+  const end = () => { x0 = null; };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+}
+function cardTilt(e) {
+  const w = e.target.closest && e.target.closest('.pcard-wrap'); if (!w) return;
+  const c = w.firstElementChild, b = w.getBoundingClientRect();
+  const px = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), py = Math.max(0, Math.min(1, (e.clientY - b.top) / b.height));
+  c.style.setProperty('--ry', `${(px - .5) * 30}deg`); c.style.setProperty('--rx', `${(.5 - py) * 24}deg`);
+  c.style.setProperty('--mx', `${px * 100}%`); c.style.setProperty('--my', `${py * 100}%`);
+  w.classList.add('live');
+}
+function cardRest(e) { const w = e.target.closest && e.target.closest('.pcard-wrap'); if (!w) return; const c = w.firstElementChild; ['--rx', '--ry', '--mx', '--my'].forEach((k) => c.style.removeProperty(k)); w.classList.remove('live'); }
 
 const A = {
   tab: (el) => { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
   seg: (el) => { ui.seg = el.dataset.v; render(); },
   closeSheet: () => closeSheet(),
+  badge: (el) => sheet(Pf.badgeSheetHtml(el.dataset.id), (r) => tilt($('.coin3', r), 14)),
+  pfilter: (el) => { Pf.ui.filter = el.dataset.v; render(); },
+  profileEdit: () => sheet(`<h3 style="font-size:20px;margin-bottom:10px">Ton pseudo</h3><form data-form="name"><label class="field"><span>Pseudo affiché sur ta carte</span><input type="text" name="name" maxlength="16" value="${esc(st().settings.name || '')}" placeholder="Joueur 1" autocomplete="off"></label><button class="btn primary block" style="margin-top:14px">Enregistrer</button></form>`),
   water: (el) => { const d = today(); setDay(d, { water: Math.max(0, Math.round(((day(d).water || 0) + +el.dataset.d) * 100) / 100) }); buzz(10); render(); },
   steps: (el) => { const d = today(); setDay(d, { steps: Math.max(0, (day(d).steps || 0) + +el.dataset.d) }); buzz(10); render(); },
   focusSteps: () => { const i = $('#stepsin'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); i.select(); } },
@@ -436,11 +478,12 @@ function suppsSheet() {
 }
 
 const FORMS = {
+  name: (f) => { st().settings.name = f.name.value.trim().slice(0, 16); save(); closeSheet(); render(); },
   weigh: (f) => { const w = num(f.w.value); if (!w || w < 30 || w > 400) { toast('Entre un poids en kilos, par exemple 153,6.'); return; } setDay(today(), { w }); closeSheet(); render(); buzz(20); toast(`Poids enregistré : ${nf(w)} kg.`); },
   settings: (f) => {
     const g = (n) => num(f[n].value);
     const se = st().settings;
-    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', weeklyLoss: Math.min(2, Math.max(0.1, g('wl') ?? se.weeklyLoss)), water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
+    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', name: (f.name.value || '').trim().slice(0, 16), weeklyLoss: Math.min(2, Math.max(0.1, g('wl') ?? se.weeklyLoss)), water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
     save(); render(); toast('Réglages enregistrés.');
   },
 };
@@ -450,6 +493,8 @@ const CHANGE = {
 };
 
 export function init() {
+  document.addEventListener('pointermove', cardTilt); document.addEventListener('pointerdown', cardTilt);
+  document.addEventListener('pointerup', cardRest); document.addEventListener('pointerout', (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pcard-wrap')) cardRest(e); });
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && A[el.dataset.act]) { e.preventDefault(); A[el.dataset.act](el); } });
   document.addEventListener('change', (e) => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
   document.addEventListener('input', (e) => {

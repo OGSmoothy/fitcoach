@@ -17,9 +17,9 @@ const defaults = () => ({
   v: 1, savedAt: 0,
   settings: {
     start: '2026-12-21', startW: 154, goalW: 120, midW: 135, birth: '1992-08-01',
-    cardioDay: 5, rest: 120, steps: 6000, weeklyLoss: 0.8, trainTime: '18:00', water: { train: 3.5, rest: 3 },
+    cardioDay: 5, rest: 120, steps: 6000, weeklyLoss: 0.8, trainTime: '18:00', water: { train: 3.5, rest: 3 }, name: '',
   },
-  days: {}, sessions: [], live: null,
+  days: {}, sessions: [], live: null, profile: { unlocked: {}, seen: 0 },
 });
 function load() {
   try {
