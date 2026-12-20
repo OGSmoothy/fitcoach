@@ -22,20 +22,21 @@ export const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[
 
 // ---------- barre chargée de disques : un disque tous les 5 kg perdus ----------
 const PLATES = [['#B7A8F5', 96], ['#B7A8F5', 96], ['#9CC0F5', 84], ['#9CC0F5', 84], ['#C9E06A', 72], ['#C9E06A', 72], ['#F2CB5C', 60], ['#F2CB5C', 60], ['#F3F2EE', 48], ['#F3F2EE', 46], ['#F3F2EE', 44], ['#F3F2EE', 42], ['#F3F2EE', 40]];
-export function barbell(lostKg) {
-  const done = Math.min(PLATES.length, Math.max(0, Math.floor(lostKg / 5)));
+export function barbell(lostKg, total = 13) {
+  const n = Math.max(1, Math.min(PLATES.length, total)), done = Math.min(n, Math.max(0, Math.floor(lostKg / 5)));
+  const step = 208 / n, w = Math.min(26, step - 3);
   let x = 56, out = `<rect x="4" y="52" width="352" height="6" rx="3" fill="#3A3A40"/><rect x="40" y="38" width="10" height="34" rx="3" fill="#6B6B73"/>`;
-  PLATES.forEach(([c, h], i) => {
-    const y = 55 - h / 2, got = i < done;
-    out += got
-      ? `<rect class="plate" x="${x}" y="${y}" width="13" height="${h}" rx="4" fill="${c}"/>`
+  for (let i = 0; i < n; i++) {
+    const [c, h] = PLATES[n === 1 ? 0 : Math.round(i * (PLATES.length - 1) / (n - 1))], y = 55 - h / 2;
+    out += i < done
+      ? `<rect class="plate" x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="4" fill="${c}"/>`
       : i === done
-        ? `<rect class="plate" x="${x + .5}" y="${y + .5}" width="12" height="${h - 1}" rx="4" fill="#FF6B2C" fill-opacity=".12" stroke="#FF6B2C" stroke-width="1.8" stroke-dasharray="3 3"/>`
-        : `<rect class="plate" x="${x + .5}" y="${y + .5}" width="12" height="${h - 1}" rx="4" fill="none" stroke="#3A3A40" stroke-width="1.4" stroke-dasharray="3 3"/>`;
-    x += 16;
-  });
-  out += `<rect x="${x + 2}" y="42" width="6" height="26" rx="2.5" fill="#6B6B73"/>`;
-  return `<svg viewBox="0 0 360 110" role="img" aria-label="${done} disques sur ${PLATES.length} chargés">${out}</svg>`;
+        ? `<rect class="plate" x="${(x + .5).toFixed(1)}" y="${y + .5}" width="${(w - 1).toFixed(1)}" height="${h - 1}" rx="4" fill="#FF6B2C" fill-opacity=".12" stroke="#FF6B2C" stroke-width="1.8" stroke-dasharray="3 3"/>`
+        : `<rect class="plate" x="${(x + .5).toFixed(1)}" y="${y + .5}" width="${(w - 1).toFixed(1)}" height="${h - 1}" rx="4" fill="none" stroke="#3A3A40" stroke-width="1.4" stroke-dasharray="3 3"/>`;
+    x += step;
+  }
+  out += `<rect x="${(x + 2).toFixed(1)}" y="42" width="6" height="26" rx="2.5" fill="#6B6B73"/>`;
+  return `<svg viewBox="0 0 360 110" role="img" aria-label="${done} disques sur ${n} chargés">${out}</svg>`;
 }
 
 // ---------- courbe de poids ----------

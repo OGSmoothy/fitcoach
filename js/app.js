@@ -65,7 +65,7 @@ function home() {
   ${action}
   <h2>Poids</h2>
   <section class="hero card" aria-label="Poids"><div class="row between"><div class="num big">${nf(cw)}<small>kg</small></div>${dd.w ? '<button class="btn small" data-act="weighSheet">Modifier</button>' : ''}</div>
-    ${barbell(lost)}
+    ${barbell(lost, Math.ceil((s.settings.startW - s.settings.goalW) / 5))}
     <div class="meta"><span>${lost > 0 ? `−${nf(lost)} kg depuis le départ` : `Départ à ${nf(s.settings.startW)} kg`}</span><span class="${cw > s.settings.midW ? 'next' : 'muted'}">${cw > s.settings.midW ? `Prochain disque dans ${nf(nextPlate)} kg` : 'Zone objectif atteinte'}</span></div></section>
   <h2>Eau et pas</h2>
   <div class="card"><div class="step"><button class="round" data-act="water" data-d="-0.25" aria-label="Retirer 0,25 litre">−</button><div class="v"><div class="num">${nf(water, 2)} <span class="muted" style="font-size:18px">/ ${nf(waterT)} L</span></div>${track(water, waterT)}<div class="tiny muted" style="margin-top:4px">Eau</div></div><button class="round" data-act="water" data-d="0.25" aria-label="Ajouter 0,25 litre">+</button></div>

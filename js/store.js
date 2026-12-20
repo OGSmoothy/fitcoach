@@ -16,7 +16,7 @@ export const weekStart = (s) => addDays(s, -wd(s));
 const defaults = () => ({
   v: 1, savedAt: 0,
   settings: {
-    start: '2026-12-21', startW: 154, goalW: 90, midW: 95, birth: '1992-08-01',
+    start: '2026-12-21', startW: 154, goalW: 120, midW: 135, birth: '1992-08-01',
     cardioDay: 5, rest: 120, steps: 6000, weeklyLoss: 0.8, trainTime: '18:00', water: { train: 3.5, rest: 3 },
   },
   days: {}, sessions: [], live: null,
@@ -28,8 +28,10 @@ function load() {
   } catch { /* état illisible : on repart de zéro */ }
   return defaults();
 }
-export let S = load();
-export const replaceState = (next) => { S = { ...defaults(), ...next, settings: { ...defaults().settings, ...next.settings } }; persist(); };
+// Anciens objectifs (90 / 95 kg) remplacés par 120 / 135 kg.
+const migrate = (st) => { if (st.settings && st.settings.goalW === 90 && st.settings.midW === 95) { st.settings.goalW = 120; st.settings.midW = 135; } return st; };
+export let S = migrate(load());
+export const replaceState = (next) => { S = migrate({ ...defaults(), ...next, settings: { ...defaults().settings, ...next.settings } }); persist(); };
 export const isEmpty = () => !S.savedAt;
 
 export const day = (d) => S.days[d] || {};
