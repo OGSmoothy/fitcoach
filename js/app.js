@@ -6,7 +6,7 @@ import { $, $$, esc, n0, nf, num, fdate, cap, mmss, SESS_COL, barbell, weightCha
 
 const { today, addDays, wd, kind, day, setDay, save } = St;
 const st = () => St.S; // l'état peut être remplacé après une restauration
-const ui = { tab: 'today', range: 30, seg: 'poids', exi: 0 };
+const ui = { tab: 'today', range: 30, seg: 'poids', exi: 0, lock: '' };
 const SESS_SHORT = { push: 'Push', pull: 'Pull', legs: 'Legs', half: 'Half', cardio: 'Cardio' };
 const KEYS = ['push', 'pull', 'legs', 'half'];
 const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>';
@@ -133,13 +133,13 @@ function training() {
     return `<button class="scard" data-act="sessPreview" data-key="${key}" style="--c:${SESS_COL[key]}"><div class="scard-map">${Gd.bodyMap(Gd.SESSION_ZONES[key].main, [], { small: true })}</div><div class="scard-b"><b>${S0.nom}</b><span class="tiny muted">${JOURS[S0.jourIdx]}, ${S0.ex.length} exos, ${dur(S0)} min</span><span class="tiny muted">${zl(key)}</span>${last ? `<span class="tiny" style="color:var(--signal)">dernière fois ${sdate(last.date)}</span>` : ''}</div></button>`;
   };
   const hist = s.sessions.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 6);
-  const guide = KEYS.map((key) => `<div class="glist"><div class="glist-h" style="--c:${SESS_COL[key]}"><i></i>${SESSIONS[key].nom}</div>${SESSIONS[key].ex.map((e) => `<button class="grow" data-act="guide" data-n="${esc(e.n)}"><span>${esc(e.n)}</span><span class="tiny muted">${esc((Gd.EX[e.n] || {}).tags || '')}</span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')}</div>`).join('');
+  const guide = KEYS.map((key, n) => { const open = ui.lock === key, S0 = SESSIONS[key]; return `<div class="locker${open ? ' open' : ''}" style="--c:${SESS_COL[key]}"><button class="lk-door" data-act="locker" data-key="${key}" aria-expanded="${open}"><span class="lk-num">${n + 1}</span><span class="lk-vents"><i></i><i></i><i></i></span><span class="lk-t"><b>${S0.nom}</b><span class="tiny muted">${S0.ex.length} exercices</span></span><span class="lk-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span></button><div class="lk-in"><div class="lk-box">${S0.ex.map((e) => `<button class="grow" data-act="guide" data-n="${esc(e.n)}"><span>${esc(e.n)}</span><span class="tiny muted">${esc((Gd.EX[e.n] || {}).tags || '')}</span><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>`).join('')}</div></div></div>`; }).join('');
   return `${mast({ kicker: '4 séances de force, 1 cardio', title: 'Séance' })}
     ${hero}
     <h2>Toutes les séances</h2>
     <div class="sgrid">${KEYS.map(card).join('')}</div>
     <button class="card sesscard" data-act="cardioSheet" style="display:flex"><div class="plateicon" style="--c:${SESS_COL.cardio}">C</div><div class="grow"><h3>Cardio fondamental${k.type === 'cardio' ? ' <span class="tag now">aujourd\'hui</span>' : ''}</h3><p class="muted small">${JOURS[s.settings.cardioDay]} · zone 2, ${zone2()}</p></div></button>
-    <h2>Guide des exercices</h2><div class="card gcard">${guide}</div>
+    <h2>Guide des exercices</h2><p class="muted small" style="margin:-4px 0 10px">Ouvre un casier pour voir ses exercices.</p><div class="lockers">${guide}</div>
     <h2>Dernières séances</h2><div class="card">${hist.length ? hist.map(histRow).join('') : '<p class="empty small">Tes séances terminées apparaîtront ici.</p>'}</div>
     <div class="card flat small muted"><b style="color:var(--text)">Repos entre les séries :</b> entre 1 min 30 et 3 min selon l'exercice. <b style="color:var(--text)">RIR :</b> nombre de répétitions que tu gardes en réserve à la fin de la série. Filme ta 2ᵉ série de chaque exercice.</div>`;
 }
@@ -519,6 +519,7 @@ const A = {
   tab: (el) => { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
   seg: (el) => { ui.seg = el.dataset.v; render(); },
   closeSheet: () => closeSheet(),
+  locker: (el) => { ui.lock = ui.lock === el.dataset.key ? '' : el.dataset.key; render(); },
   gyro: () => enableGyro(),
   guide: (el) => { const n = el.dataset.n, r = St.records().find((x) => x.n === n); sheet(Gd.guideHtml(n, r ? `${nf(r.e1rm, 0)} kg (${nf(r.kg)} kg × ${r.reps})` : '')); },
   figpause: () => { const f = $('#gfig'); if (f) { if (f.animationsPaused()) f.unpauseAnimations(); else f.pauseAnimations(); } },
