@@ -17,7 +17,7 @@ const defaults = () => ({
   v: 1, savedAt: 0,
   settings: {
     start: '2026-12-21', startW: 154, goalW: 90, midW: 95, birth: '1992-08-01',
-    cardioDay: 5, rest: 120, steps: 6000, water: { train: 3.5, rest: 3 },
+    cardioDay: 5, rest: 120, steps: 6000, goalDate: '2027-12-21', trainTime: '18:00', water: { train: 3.5, rest: 3 },
   },
   days: {}, sessions: [], live: null,
 });
@@ -208,4 +208,29 @@ export function prEvents() {
     best[e.n] = Math.max(best[e.n] || 0, v);
   }
   return out;
+}
+
+
+// ---------- dépense énergétique (estimations moyennes) ----------
+// MET nets : dépense au-dessus du repos, par kg et par heure (le métabolisme de base est déjà dans l'entretien).
+const MET_NET = { lift: 3, 'Vélo': 5, 'Marche inclinée': 4.3, 'Elliptique': 4, 'Rameur': 5, 'Natation': 5, Autre: 4 };
+export const KCAL_KG = 7700; // 1 kg de masse grasse ≈ 7 700 kcal
+export const kcalSteps = (steps, w) => Math.round((steps || 0) * 0.00045 * w); // ≈ 0,6 kcal par kg et par km
+export function kcalSession(x, w) {
+  const met = x.key === 'cardio' ? (MET_NET[x.type] ?? 4) : MET_NET.lift;
+  const min = Math.min(150, x.dur || x.min || (x.key === 'cardio' ? 45 : 60));
+  return Math.round(met * w * min / 60);
+}
+export function activityKcal(d) {
+  const w = currentWeight(), ss = S.sessions.filter((x) => x.date === d);
+  const sess = ss.reduce((n, x) => n + kcalSession(x, w), 0), steps = kcalSteps(day(d).steps, w);
+  return { sess, steps, total: sess + steps, n: ss.length };
+}
+export function plannedKcal(d) { const k = kind(d), w = currentWeight(); return k.type === 'lift' ? Math.round(MET_NET.lift * w) : k.type === 'cardio' ? Math.round(4.3 * w * 0.75) : 0; }
+export function weekActivity(d) { let t = 0; for (let i = 0; i <= wd(d); i++) t += activityKcal(addDays(weekStart(d), i)).total; return t; }
+export function deficitTarget() {
+  const w = currentWeight(), { goalW, goalDate, start } = S.settings, from = today() > start ? today() : start;
+  const kg = Math.max(0, w - goalW), daysLeft = Math.max(1, Math.round((parse(goalDate) - parse(from)) / 864e5));
+  const perDay = Math.round(kg * KCAL_KG / daysLeft);
+  return { kg, daysLeft, perDay, kgWeek: perDay * 7 / KCAL_KG, pct: w ? (perDay * 7 / KCAL_KG) / w * 100 : 0, goalW, goalDate };
 }

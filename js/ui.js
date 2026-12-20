@@ -152,3 +152,28 @@ export function barChart(items, { color = 'var(--strength)', fmt = (v) => v } = 
   }).join('');
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution par semaine"><line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="#26262A"/>${bars}</svg>`;
 }
+
+
+// Met à jour le DOM existant au lieu de le reconstruire : pas de clignotement, le focus, le défilement et les animations restent.
+export function patch(root, html) {
+  const t = document.createElement('template'); t.innerHTML = html; sync(root, t.content);
+}
+function sync(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  for (let i = 0; i < Math.max(an.length, bn.length); i++) {
+    const x = an[i], y = bn[i];
+    if (!y) { x.remove(); continue; }
+    if (!x) { a.appendChild(y); continue; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y, x); continue; }
+    if (x.nodeType !== 1) { if (x.data !== y.data) x.data = y.data; continue; }
+    if (x.hasAttribute('data-keep')) continue;
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of y.attributes) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    const tag = x.nodeName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (document.activeElement !== x) { const v = tag === 'TEXTAREA' ? y.textContent : (y.getAttribute('value') ?? ''); if (x.type === 'checkbox' || x.type === 'radio') x.checked = y.hasAttribute('checked'); else if (x.value !== v) x.value = v; }
+      if (tag === 'TEXTAREA') continue;
+    } else if (tag === 'OPTION') x.selected = y.hasAttribute('selected');
+    sync(x, y);
+  }
+}

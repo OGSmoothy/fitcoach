@@ -1,6 +1,6 @@
 import { SESSIONS, JOURS, CARDIO_TYPES, SUPPS } from './data.js';
 import * as St from './store.js';
-import { $, $$, esc, n0, nf, num, fdate, cap, mmss, SESS_COL, barbell, weightChart, weekBars, barChart, lineChart, spark, marks, sheet, closeSheet, toast } from './ui.js';
+import { $, $$, esc, n0, nf, num, fdate, cap, mmss, SESS_COL, barbell, weightChart, weekBars, barChart, lineChart, spark, marks, sheet, closeSheet, toast, patch } from './ui.js';
 
 const { today, addDays, wd, kind, day, setDay, save } = St;
 const st = () => St.S; // l'état peut être remplacé après une restauration
@@ -69,10 +69,32 @@ function home() {
     <div class="meta"><span>${lost > 0 ? `−${nf(lost)} kg depuis le départ` : `Départ à ${nf(s.settings.startW)} kg`}</span><span class="${cw > s.settings.midW ? 'next' : 'muted'}">${cw > s.settings.midW ? `Prochain disque dans ${nf(nextPlate)} kg` : 'Zone objectif atteinte'}</span></div></section>
   <h2>Eau et pas</h2>
   <div class="card"><div class="step"><button class="round" data-act="water" data-d="-0.25" aria-label="Retirer 0,25 litre">−</button><div class="v"><div class="num">${nf(water, 2)} <span class="muted" style="font-size:18px">/ ${nf(waterT)} L</span></div>${track(water, waterT)}<div class="tiny muted" style="margin-top:4px">Eau</div></div><button class="round" data-act="water" data-d="0.25" aria-label="Ajouter 0,25 litre">+</button></div>
-    <hr class="hr"><div class="step"><button class="round" data-act="steps" data-d="-500" aria-label="Retirer 500 pas">−</button><div class="v"><div class="num"><input class="stepin" id="stepsin" type="text" inputmode="numeric" data-change="steps" value="${n0(steps).replace(/\s/g, '')}" aria-label="Nombre de pas"> <span class="muted" style="font-size:18px">/ ${n0(stepsT)}</span></div>${track(steps, stepsT)}<div class="tiny muted" style="margin-top:4px">Pas</div></div><button class="round" data-act="steps" data-d="500" aria-label="Ajouter 500 pas">+</button></div></div>
+    <hr class="hr"><label class="stepsrow" for="stepsin"><div class="grow"><div class="num"><input class="stepin" id="stepsin" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" placeholder="0" data-change="steps" value="${steps ? String(steps) : ''}" aria-label="Nombre de pas"> <span class="muted" style="font-size:18px">/ ${n0(stepsT)}</span></div>${track(steps, stepsT)}<div class="tiny muted" style="margin-top:4px">Pas · touche le nombre pour le saisir</div></div></label></div>
+  ${energyCard(d, cw, k, sessDone)}
   <h2>Cette semaine</h2><div class="card"><div class="week">${strip}</div></div>
   <button class="card sesscard" data-act="suppsSheet" style="display:flex"><div class="grow"><h3>Compléments</h3><p class="muted small">${suppsDone} sur ${SUPPS.length} pris aujourd'hui</p></div><span class="btn small">Cocher</span></button>`;
 }
+function energyCard(d, cw, k, sessDone) {
+  const a = St.activityKcal(d), T = St.deficitTarget(), wk = St.weekActivity(d), steps = (st().days[d] && st().days[d].steps) || 0;
+  const planned = St.plannedKcal(d);
+  const sessSub = a.n ? `${a.n} séance${a.n > 1 ? 's' : ''} faite${a.n > 1 ? 's' : ''}` : k.type === 'repos' ? 'Pas de séance prévue' : `À faire, environ ${n0(planned)} kcal`;
+  const ic = { lift: '<path d="M3 9v6M6 6.5v11M18 6.5v11M21 9v6M6 12h12"/>', foot: '<ellipse cx="9" cy="8.5" rx="3" ry="4.6"/><ellipse cx="16" cy="15.5" rx="3" ry="4.6"/>' };
+  const row = (i, t, sub, v) => `<div class="brow"><span class="bic"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[i]}</svg></span><div class="grow"><b>${t}</b><div class="tiny muted">${sub}</div></div><b class="bv">${n0(v)} <small>kcal</small></b></div>`;
+  const left = Math.max(0, T.perDay - a.total), cover = T.perDay ? Math.min(100, (a.total / T.perDay) * 100) : 0;
+  const goal = T.kg <= 0
+    ? `<div class="row between"><div><div class="tiny muted">Objectif du programme</div><div class="num" style="font-size:22px">Atteint</div></div><div class="tiny muted" style="text-align:right">${nf(T.goalW)} kg : tu passes en maintien.</div></div>`
+    : `<div class="tiny muted">Objectif du programme</div><div class="num goalnum">−${n0(T.perDay)}<small>kcal par jour</small></div><div class="small muted" style="margin-top:6px">pour ${nf(T.goalW)} kg le ${fdate(T.goalDate, { day: 'numeric', month: 'long', year: 'numeric' })}, soit ${nf(T.kgWeek)} kg par semaine</div>
+      <div class="track" style="margin-top:12px"><i style="--c:var(--signal);width:${cover}%"></i></div>
+      <p class="small muted" style="margin-top:10px">${a.total ? `L'activité couvre ${Math.round(cover)} % de l'objectif du jour : il reste environ <b style="color:var(--text)">${n0(left)} kcal</b> à économiser dans l'assiette.` : "Dès que tu bouges, ton activité vient réduire ce qu'il reste à économiser dans l'assiette."}</p>
+      ${T.pct > 1 ? `<p class="tiny" style="margin-top:8px;color:var(--amber)">Ce rythme dépasse 1 % du poids par semaine, c'est exigeant. Tu peux repousser la date dans Plus, Réglages.</p>` : ''}`;
+  return `<h2>Dépense du jour</h2><div class="card burn">
+    <div class="num" style="font-size:44px">${n0(a.total)}<small>kcal</small></div><div class="muted small" style="margin:4px 0 14px">brûlées par ton activité aujourd'hui</div>
+    ${row('lift', 'Séance', sessSub, a.sess)}${row('foot', 'Pas', `${n0(steps)} pas`, a.steps)}
+    <div class="tiny muted" style="margin-top:10px">Cette semaine : ${n0(wk)} kcal d'activité.</div>
+    <hr class="hr">${goal}
+    <p class="tiny muted" style="margin-top:12px">Estimations moyennes d'après ton poids, la durée des séances et tes pas. 1 kg de graisse correspond à environ ${n0(St.KCAL_KG)} kcal.</p></div>`;
+}
+
 function nextLift(from) { for (let i = 0; i < 8; i++) { const dt = addDays(from, i), k = kind(dt); if (k.type === 'lift' && dt >= st().settings.start) return { ...k, date: dt }; } return null; }
 function weighSheet() { sheet(`<h3 style="margin-bottom:14px">Poids du jour</h3>${weighForm(St.currentWeight(), 'Modifier')}`); }
 
@@ -302,6 +324,7 @@ function more() {
     ${f('startW', s.settings.startW, 'Poids de départ (kg)')}${f('goalW', s.settings.goalW, 'Objectif final (kg)')}${f('midW', s.settings.midW, 'Objectif intermédiaire (kg)')}
     <label class="field"><span>Début du cycle</span><input type="date" name="start" value="${s.settings.start}"></label>
     ${f('steps', s.settings.steps, 'Pas par jour')}${f('wt', s.settings.water.train, 'Eau jour d\'entraînement (L)')}${f('wr', s.settings.water.rest, 'Eau jour de repos (L)')}
+    <label class="field"><span>Date de l'objectif final</span><input type="date" name="goalDate" value="${s.settings.goalDate || '2027-12-21'}"></label>
     <label class="field"><span>Heure d'entraînement</span><input type="time" name="trainTime" value="${s.settings.trainTime || '18:00'}"></label>
     <label class="field"><span>Jour du cardio</span><select name="cardioDay">${[2, 5, 6].map((i) => `<option value="${i}" ${s.settings.cardioDay === i ? 'selected' : ''}>${JOURS[i]}</option>`).join('')}</select></label></div>
     <button class="btn primary block" style="margin-top:16px">Enregistrer les réglages</button></form>
@@ -347,7 +370,7 @@ const tickCd = () => { const e = $('#cd'); if (!e) return; const c = countdown()
 const ticker = () => {
   const item = '<span class="tk">MY PERSONAL COACH</span><i class="tk-sep"></i>';
   const half = item.repeat(3);
-  return `<div class="ticker" aria-hidden="true"><div class="ticker-track" style="animation-delay:-${((Date.now() / 1000) % 60).toFixed(2)}s"><div>${half}</div><div>${half}</div></div></div>`;
+  return `<div class="ticker" aria-hidden="true" data-keep><div class="ticker-track" style="animation-delay:-${((Date.now() / 1000) % 60).toFixed(2)}s"><div>${half}</div><div>${half}</div></div></div>`;
 };
 
 // En-tête commun : logo, titre, repère de contexte, et un grand chiffre pour l'accueil.
@@ -363,8 +386,8 @@ const mast = ({ kicker, title, sub = '', right = '', left = '', num = '' }) => `
 const VIEWS = { today: home, train: training, progress, more };
 export function render() {
   const v = $('#view'), y = window.scrollY, k = ui.tab + (ui.tab === 'progress' ? ui.seg : '');
-  v.innerHTML = VIEWS[ui.tab]();
-  if (k !== render.k) { render.k = k; v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  if (k !== render.k) { render.k = k; v.innerHTML = VIEWS[ui.tab](); v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  else patch(v, VIEWS[ui.tab]());
   $$('.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
   window.scrollTo(0, y);
 }
@@ -417,7 +440,7 @@ const FORMS = {
   settings: (f) => {
     const g = (n) => num(f[n].value);
     const se = st().settings;
-    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
+    Object.assign(se, { startW: g('startW') ?? se.startW, goalW: g('goalW') ?? se.goalW, midW: g('midW') ?? se.midW, steps: g('steps') ?? se.steps, start: f.start.value || se.start, cardioDay: +f.cardioDay.value, trainTime: f.trainTime.value || '18:00', goalDate: f.goalDate.value || se.goalDate, water: { train: g('wt') ?? se.water.train, rest: g('wr') ?? se.water.rest } });
     save(); render(); toast('Réglages enregistrés.');
   },
 };

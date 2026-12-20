@@ -295,3 +295,18 @@ input[type=time] { width: 100%; min-height: 48px; padding: 10px 14px; border-rad
 .tk { font: 700 34px/1.1 var(--display); letter-spacing: .06em; word-spacing: .12em; white-space: nowrap; color: #1B0F09; -webkit-text-stroke: 2.6px var(--signal); paint-order: stroke fill; filter: drop-shadow(0 0 12px rgba(255, 107, 44, .45)); padding: 2px 0; }
 .tk-sep { width: 12px; height: 12px; margin: 0 26px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 14px rgba(255, 107, 44, .9); flex: none; }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none !important; transform: translateX(-25%); } }
+
+/* ===== pas en saisie directe + dépense du jour ===== */
+.stepsrow { display: flex; align-items: center; cursor: text; }
+.stepsrow .num { display: flex; align-items: baseline; gap: 8px; font-size: 28px; }
+.stepsrow input.stepin { width: 6.2ch; min-height: 0; padding: 0; border: 0; border-bottom: 2px dashed var(--line); border-radius: 0; background: none; text-align: left; font: 600 28px/1.1 var(--display); letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
+.stepsrow input.stepin:focus { outline: 0; border-bottom-color: var(--signal); }
+.stepsrow input.stepin::placeholder { color: var(--s3); }
+.brow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--glass-line); }
+.brow .bic { width: 40px; height: 40px; border-radius: 14px; background: rgba(255, 107, 44, .14); color: var(--signal); display: grid; place-items: center; flex: none; }
+.brow .bic svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.brow .bv { font: 600 18px var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.brow .bv small { font: 500 12px var(--body); color: var(--muted); letter-spacing: 0; }
+.card.burn .hr { margin: 14px 0; }
+.goalnum { font-size: 34px; margin-top: 4px; display: flex; align-items: baseline; flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
+.goalnum small { margin-left: 0; font-size: 14px; }
